@@ -5,7 +5,7 @@
   "type": "module",
   "description": "JARVIS holographic interface — Three.js/WebGL client",
   "scripts": {
-    "serve": "python ../backend/jarvis/__main__.py",
+    "serve": "cd ../backend && python -m jarvis",
     "test": "node --test \"tests/**/*.test.js\""
   },
   "dependencies": {

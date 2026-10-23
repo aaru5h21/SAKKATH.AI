@@ -95,10 +95,20 @@ export class WSClient {
           this.authed = res?.ok !== false;
           this.bus.emit('transport.auth', { authed: this.authed });
           this._settleReady();
-        }).catch((err) => this._settleReady(err));
+        }).catch((err) => {
+          this.authed = false;
+          this.bus.emit('transport.auth', { authed: false });
+          this._settleReady(err);
+          if (err?.code === 'auth_error') {
+            // A bad token will never fix itself by reconnecting.
+            this._closed = true;
+            try { this.ws?.close(); } catch (_err) { /* already closed */ }
+          }
+        });
       } else {
-        this.authed = true;
-        this._settleReady();
+        // No token: wait for the server's hello frame before declaring the
+        // connection ready (the server may require authentication).
+        this.authed = false;
       }
     };
 
@@ -109,7 +119,9 @@ export class WSClient {
     ws.onclose = (evt) => {
       this.connected = false;
       this.authed = false;
-      this.bus.emit('transport.state', { connected: false, code: evt.code });
+      this.bus.emit('transport.state', {
+        connected: false, code: evt.code, intentional: this._closed,
+      });
       this._failPending('connection closed');
       if (!this._closed && this.autoReconnect) {
         this._scheduleReconnect();
@@ -139,6 +151,20 @@ export class WSClient {
     if (msg.type === 'hello') {
       this.hello = msg.data;
       this.bus.emit('hello', msg.data);
+      if (!this.token) {
+        if (msg.data?.authed === false) {
+          const err = new Error(msg.data?.token_required
+            ? 'server requires an access token (?token=…)'
+            : 'access denied');
+          this.authed = false;
+          this._settleReady(err);
+          this._closed = true;
+          try { this.ws?.close(); } catch (_err) { /* already closed */ }
+        } else {
+          this.authed = true;
+          this._settleReady();
+        }
+      }
       return;
     }
     if (msg.type === 'result' || msg.type === 'error') {

@@ -1,11 +1,15 @@
 """Wire-protocol envelope tests (shared with frontend/src/core/protocol.js)."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from jarvis.errors import ProtocolError
+from jarvis.events.bus import EventBus
+from jarvis.events.types import Topics
 from jarvis.transport import protocol
+from jarvis.transport.server import _cmd_tool_confirm
 
 
 def test_command_roundtrip():
@@ -56,3 +60,25 @@ def test_oversized_frame_rejected():
     huge = json.dumps({"type": "command", "topic": "x", "data": {"p": "a" * (protocol.MAX_MESSAGE_BYTES + 10)}})
     with pytest.raises(ProtocolError):
         protocol.decode(huge)
+
+
+async def test_tool_confirmation_rejects_truthy_non_boolean():
+    server = SimpleNamespace(bus=EventBus())
+    client = SimpleNamespace(id="c1")
+    message = protocol.command("tool.confirm", {"call_id": "x", "approved": "false"})
+    with pytest.raises(ProtocolError):
+        await _cmd_tool_confirm(server, client, message)
+
+
+async def test_tool_confirmation_accepts_real_boolean():
+    bus = EventBus()
+    server = SimpleNamespace(bus=bus)
+    client = SimpleNamespace(id="c1")
+    seen: list[dict] = []
+    bus.subscribe(Topics.TOOL_CONFIRMED, lambda e: seen.append(e.data))
+
+    result = await _cmd_tool_confirm(
+        server, client, protocol.command("tool.confirm", {"call_id": "x", "approved": False}))
+
+    assert result["approved"] is False
+    assert seen == [{"call_id": "x", "approved": False, "decided_by": "c1"}]

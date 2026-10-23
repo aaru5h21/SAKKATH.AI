@@ -50,7 +50,19 @@ class JarvisApp:
 
     # ------------------------------------------------------------------ build
     async def start(self) -> None:
+        self._started = True
         log.info("starting JARVIS", extra={"config": redact(self.settings)})
+
+        # 0. workspace ---------------------------------------------------
+        # Tools such as open_application use this as their working directory;
+        # create it up front so a fresh install does not fail to launch apps.
+        workspace = Path(self.settings.security.workspace_root).expanduser()
+        try:
+            workspace.mkdir(parents=True, exist_ok=True)
+            self.settings.security.workspace_root = str(workspace)
+        except OSError as exc:
+            log.warning("could not create workspace",
+                        extra={"path": str(workspace), "error": str(exc)})
 
         # 1. tools -------------------------------------------------------
         register_builtin_tools(self.registry)

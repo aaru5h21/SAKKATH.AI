@@ -190,8 +190,11 @@ bus.subscribe('voice.skipped', (_t, d) => {
 bus.subscribe('voice.error', (_t, d) => toast(`voice · ${d?.error || 'error'}`, 'error'));
 
 bus.subscribe('transport.state', (_t, d) => {
+  const wasConnected = state.connected;
   state.connected = !!d?.connected;
-  if (!state.connected) toast('connection lost — retrying', 'info');
+  if (!state.connected && wasConnected && !d?.intentional) {
+    toast('connection lost — retrying', 'info');
+  }
 });
 
 bus.subscribe('transport.auth', (_t, d) => {
@@ -287,6 +290,10 @@ scene.onFrame = (dt, elapsed) => {
   if (cursor.visible) {
     state.cursor.x = ndc.x; state.cursor.y = ndc.y;
     bridge.update();
+  } else {
+    // Hand lost / hidden: ease the camera parallax back to center instead of
+    // leaving it stuck at the last cursor position.
+    bridge.onParallax(0, 0);
   }
 
   // silence → gentle baseline glow so the scene never goes fully dead

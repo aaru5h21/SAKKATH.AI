@@ -73,6 +73,7 @@ class Topics:
     VOICE_BARGE_IN = "voice.barge_in"
     VOICE_SPEAK = "voice.speak"            # request to speak response text
     VOICE_SKIPPED = "voice.skipped"        # feature disabled / not configured
+    VOICE_ERROR = "voice.error"            # provider or playback failure
     VOICE_TOGGLE = "voice.toggle"          # enable/disable at runtime (command)
     AUDIO_FRAME = "audio.frame"            # normalized analysis for visualization
 

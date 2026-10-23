@@ -36,7 +36,8 @@ async def _take_screenshot(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         raise ToolExecutionError(f"screen capture failed: {exc}") from exc
 
     out_dir = ensure_workspace_subdir(ctx.workspace_root or ".", "screenshots")
-    filename = f"screenshot_{time.strftime('%Y%m%d_%H%M%S')}.png"
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    filename = f"screenshot_{stamp}_{time.time_ns() % 1_000_000_000:09d}.png"
     path = out_dir / filename
     try:
         await asyncio.to_thread(image.save, str(path), "PNG")

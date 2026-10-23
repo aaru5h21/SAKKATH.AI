@@ -242,7 +242,6 @@ class VoicePipeline:
         self._utterance = [frame]
         self._utterance_ms = frame_ms
         self._in_utterance = True
-        self.vad.reset()
         await self._set_state(AssistantState.LISTENING)
 
     async def _maybe_publish_mic_frame(self, frame: np.ndarray) -> None:
@@ -306,6 +305,9 @@ class VoicePipeline:
             return
 
         if not wake.text:
+            # A bare wake word arms the mic: accept the follow-up utterance
+            # without requiring the wake word again.
+            self.open_conversation()
             await self.bus.publish(Topics.VOICE_WAKE, {"wake": True}, source="voice")
             await self._set_state(AssistantState.LISTENING)
             return
@@ -335,17 +337,24 @@ class VoicePipeline:
             return
         except VoiceError as exc:
             log.warning("tts failed", extra={"error": exc.message})
+            await self.bus.publish(Topics.VOICE_ERROR, {"error": exc.message},
+                                   source="voice")
             await self._set_state(AssistantState.ERROR)
             await self._set_state(AssistantState.IDLE)
             return
 
         await self._set_state(AssistantState.SPEAKING)
-        await self.bus.publish(Topics.ASSISTANT_TRANSCRIPT,
-                               {"role": "assistant", "text": text, "final": True},
-                               source="voice")
-
         try:
             await self.player.open(rate)
+        except VoiceError as exc:
+            log.warning("playback failed", extra={"error": exc.message})
+            await self.bus.publish(Topics.VOICE_ERROR, {"error": exc.message},
+                                   source="voice")
+            await self.player.close()
+            await self._set_state(AssistantState.IDLE)
+            return
+
+        try:
             analyser = AudioAnalyser(rate)
             chunk_size = max(1, int(rate * 0.05))   # 50 ms → 20 analysis frames/s
             offset = 0

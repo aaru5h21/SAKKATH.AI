@@ -81,8 +81,9 @@ class OpenAIWhisperSTT:
                  timeout_s: float = 60.0) -> None:
         import httpx
 
-        headers = {"Content-Type": "application/json"} if not api_key else \
-            {"Authorization": f"Bearer {api_key}"}
+        # Do not force a Content-Type here: the transcription request is
+        # multipart/form-data and httpx must add its own boundary.
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
             headers=headers,

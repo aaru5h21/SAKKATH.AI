@@ -350,9 +350,12 @@ async def _cmd_chat_submit(server: WSServer, client: Client, message: Message) -
 
 async def _cmd_tool_confirm(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
     call_id = str(message.data.get("call_id", ""))
-    approved = bool(message.data.get("approved", False))
+    approved = message.data.get("approved", False)
     if not call_id:
         raise ProtocolError("call_id is required")
+    if not isinstance(approved, bool):
+        # bool("false") is True; never let a truthy string approve a tool.
+        raise ProtocolError("approved must be a boolean")
     await server.bus.publish(
         Topics.TOOL_CONFIRMED,
         {"call_id": call_id, "approved": approved, "decided_by": client.id},

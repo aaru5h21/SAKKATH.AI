@@ -54,9 +54,10 @@ class MemoryPolicy:
         scrubbed, reasons = self.scan(text)
         if not text.strip():
             return PolicyDecision(store=False, text=text, redacted=False, reasons=["empty"])
-        if not self.store_sensitive and reasons == ["password_field"]:
+        if not self.store_sensitive and "password_field" in reasons:
             # Whole-turn drop: a credential line usually means the whole message
-            # is a secret exchange we should not keep at all.
+            # is a secret exchange we should not keep at all — even if it also
+            # contains an email/phone/etc. that was redacted separately.
             return PolicyDecision(store=False, text=scrubbed, redacted=True, reasons=reasons)
         return PolicyDecision(store=True, text=scrubbed, redacted=bool(reasons),
                               reasons=reasons)

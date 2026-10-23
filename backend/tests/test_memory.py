@@ -86,6 +86,13 @@ def test_policy_drops_credential_turns():
     assert decision.redacted is True
 
 
+def test_policy_drops_mixed_credential_turns():
+    policy = MemoryPolicy(store_sensitive=False)
+    decision = policy.decide("email me at a@b.com; password: hunter2")
+    assert decision.store is False
+    assert "password_field" in decision.reasons
+
+
 def test_policy_allows_when_sensitive_enabled():
     policy = MemoryPolicy(store_sensitive=True)
     decision = policy.decide("password: hunter2")
