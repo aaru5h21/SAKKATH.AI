@@ -34,7 +34,7 @@ without touching the rest. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full
 | Layer | Technology |
 |---|---|
 | Backend runtime | Python 3.12, asyncio, `websockets` |
-| LLM | Any OpenAI-compatible API (NVIDIA NIM by default; also OpenAI, Gemini, OpenRouter, Ollama, LM Studio, …) |
+| LLM | Any OpenAI-compatible API (Hack Club AI by default; also OpenAI, Gemini, OpenRouter, Ollama, LM Studio, …) |
 | Memory | SQLite (`sqlite3`) with FTS5 |
 | Voice | `sounddevice`, `faster-whisper`, `webrtcvad`, `pyttsx3` / `edge-tts` |
 | Vision | OpenCV + MediaPipe Tasks (hand landmarks) |
@@ -79,7 +79,7 @@ pip install -r requirements.txt
 
 # 2. Configure secrets
 copy .env.example .env        # Windows  (cp on macOS/Linux)
-#   then edit .env and set API_KEY_NVIDIA (or point llm.base_url at OpenAI/Gemini/Ollama/LM Studio)
+#   then edit .env and set HACKCLUB_API_KEY (or point llm.base_url at another provider)
 
 # 3. Run
 python -m jarvis
@@ -119,7 +119,8 @@ never be committed). Common settings:
 
 | Variable | Purpose |
 |---|---|
-| `API_KEY_NVIDIA` | LLM key (default provider is NVIDIA NIM, OpenAI-compatible) |
+| `HACKCLUB_API_KEY` | LLM key (default provider is Hack Club AI, OpenAI-compatible) |
+| `API_KEY_NVIDIA` | Alternate LLM key - set `llm.base_url` + `llm.api_key_env` to match |
 | `OPENAI_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | Alternate LLM keys — set `llm.base_url` + `llm.api_key_env` in `config/jarvis.yaml` to match |
 | `JARVIS_API_TOKEN` | Required when binding to a non-loopback host |
 | `BRAVE_SEARCH_API_KEY` | Optional — only if `tools.search_provider` is `brave` |

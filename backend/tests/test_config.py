@@ -68,7 +68,7 @@ def test_secret_only_from_env(monkeypatch):
 
 
 def test_redact_masks_secrets(settings, monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-abcdef")
+    monkeypatch.setenv(settings.llm.api_key_env, "sk-abcdef")
     dump = redact(settings)
     assert dump["llm"]["api_key"] == "***"
     assert "sk-abcdef" not in str(dump)

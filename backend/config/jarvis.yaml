@@ -20,9 +20,9 @@ security:
 
 llm:
   provider: openai_compat
-  base_url: https://integrate.api.nvidia.com/v1
+  base_url: https://ai.hackclub.com/proxy/v1
   model: openai/gpt-oss-20b
-  api_key_env: API_KEY_NVIDIA              # set API_KEY_NVIDIA in backend/.env
+  api_key_env: HACKCLUB_API_KEY            # set HACKCLUB_API_KEY in backend/.env
   temperature: 0.4
   max_tokens: 1024
   timeout_s: 60.0

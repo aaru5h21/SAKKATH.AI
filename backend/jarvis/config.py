@@ -55,9 +55,9 @@ class SecurityConfig(BaseModel):
 class LLMConfig(BaseModel):
     provider: Literal["openai_compat"] = "openai_compat"
     # Works with OpenAI, Azure-compatible gateways, Ollama, LM Studio, vLLM, ...
-    base_url: str = "https://api.openai.com/v1"
-    model: str = "gpt-4o-mini"
-    api_key_env: str = "OPENAI_API_KEY"
+    base_url: str = "https://ai.hackclub.com/proxy/v1"
+    model: str = "openai/gpt-oss-20b"
+    api_key_env: str = "HACKCLUB_API_KEY"
     temperature: float = 0.4
     max_tokens: int = 1024
     timeout_s: float = 60.0
