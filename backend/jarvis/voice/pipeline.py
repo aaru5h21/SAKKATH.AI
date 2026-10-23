@@ -116,7 +116,7 @@ class VoicePipeline:
         """Warm the STT/TTS caches in the background so the first MIC enable is
         fast. Never opens the microphone. Best-effort: failures are logged, not
         raised, and the pipeline still reports them when actually started."""
-        if self.stt is not None or self._preloading:
+        if not self.voice_cfg.enabled or self.stt is not None or self._preloading:
             return
         self._preloading = True
         try:

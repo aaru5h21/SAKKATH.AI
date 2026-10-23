@@ -40,7 +40,7 @@ export class AppState {
     const prev = this.toolStatus.get(callId) || {};
     const next = { ...prev, ...patch, ts: Date.now() };
     this.toolStatus.set(callId, next);
-    this.bus.emit('tool.status', { callId, ...next });
+    this.bus.emit('state.tool.status', { callId, ...next });
     if (this.toolStatus.size > 60) {
       const oldest = this.toolStatus.keys().next().value;
       this.toolStatus.delete(oldest);
@@ -49,12 +49,12 @@ export class AppState {
 
   setPendingConfirm(payload) {
     this.pendingConfirm = payload;
-    this.bus.emit('tool.pending', payload);
+    this.bus.emit('state.tool.pending', payload);
   }
 
   clearPendingConfirm() {
     this.pendingConfirm = null;
-    this.bus.emit('tool.pending', null);
+    this.bus.emit('state.tool.pending', null);
   }
 
   logEvent(topic, data) {

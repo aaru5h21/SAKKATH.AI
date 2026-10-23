@@ -126,7 +126,7 @@ class GestureController:
     async def preload(self) -> None:
         """Warm the MediaPipe landmarker model so the first CAM enable is
         faster. Does not open the camera (no capture LED). Best-effort."""
-        if self._landmarker is not None:
+        if not self.settings.enabled or self._landmarker is not None:
             return
         try:
             await asyncio.to_thread(self._open_landmarker)

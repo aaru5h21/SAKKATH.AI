@@ -80,14 +80,17 @@ class JarvisApp:
         self.gestures = GestureController(self.settings, self.bus)
         await self.gestures.start()
 
-        # Warm the optional STT/TTS/hand models in the background (off the event
-        # loop) so the first MIC/CAM toggle is instant instead of waiting tens of
-        # seconds for model loading. Best-effort and safe when a subsystem is
-        # already running (their preload() short-circuits).
-        self._warmup = [
-            asyncio.create_task(self.voice.preload(), name="voice-preload"),
-            asyncio.create_task(self.gestures.preload(), name="vision-preload"),
-        ]
+        # Only warm models for subsystems enabled at startup: a disabled voice
+        # or vision pipeline (the default, and what --no-voice/--no-vision
+        # request) must not download or load Whisper/MediaPipe in the
+        # background. Best-effort; preload() short-circuits if already loaded.
+        self._warmup = []
+        if self.settings.voice.enabled:
+            self._warmup.append(
+                asyncio.create_task(self.voice.preload(), name="voice-preload"))
+        if self.settings.vision.enabled:
+            self._warmup.append(
+                asyncio.create_task(self.gestures.preload(), name="vision-preload"))
 
         # 5. orchestrator -------------------------------------------------
         self.orchestrator = Orchestrator(

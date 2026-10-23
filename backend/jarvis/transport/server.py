@@ -27,7 +27,7 @@ from websockets.datastructures import Headers
 from websockets.http11 import Request, Response
 
 from jarvis.config import Settings
-from jarvis.errors import AuthenticationError, ProtocolError
+from jarvis.errors import AuthenticationError, PermissionDeniedError, ProtocolError
 from jarvis.events.bus import EventBus
 from jarvis.events.types import Topics
 from jarvis.logging_setup import get_logger
@@ -400,7 +400,7 @@ async def _cmd_tool_invoke(server: WSServer, client: Client, message: Message) -
 
     spec = executor.registry.get(name)
     if spec.permission > PermissionLevel.READ:
-        raise PermissionError(
+        raise PermissionDeniedError(
             f"'{name}' is not READ-only; ask JARVIS instead of invoking it directly")
     result = await executor.execute(name, args, initiated_by=ACTOR_SYSTEM,
                                     correlation_id=message.id)

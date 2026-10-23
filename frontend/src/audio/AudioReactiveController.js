@@ -37,6 +37,7 @@ export class AudioReactiveController {
     this._env = 0;            // smoothed amplitude envelope 0..1+
     this._beat = 0;           // decaying beat impulse 0..1
     this._bands = new Array(8).fill(0);
+    this._targetBands = new Array(8).fill(0);
     this._low = 0; this._mid = 0; this._high = 0;
     this._source = null;
     this._lastSampleTs = 0;
@@ -65,14 +66,14 @@ export class AudioReactiveController {
     if (!sample || typeof sample !== 'object') return;
     const rms = clamp(num(sample.rms ?? sample.volume, 0));
     const bands = Array.isArray(sample.bands) ? sample.bands : [];
-    for (let i = 0; i < 8; i++) this._bands[i] = clamp(num(bands[i], 0));
+    for (let i = 0; i < 8; i++) this._targetBands[i] = clamp(num(bands[i], 0));
     if (sample.beat_detected) this._beat = Math.max(this._beat, 1.0);
     else this._beat = Math.max(this._beat, clamp(num(sample.beat, 0)) * 0.6);
     this._source = sample.source || this._source;
     this._lastSampleTs = performance.now();
     this._envRaw = rms;
     this._frames += 1;
-    this._history.push({ rms, bands: [...this._bands], beat: this._beat });
+    this._history.push({ rms, bands: [...this._targetBands], beat: this._beat });
     if (this._history.length > HISTORY) this._history.shift();
   }
 
@@ -99,7 +100,7 @@ export class AudioReactiveController {
     // --- band EMA (time-constant based → frame-rate independent) -----------
     const bandAlpha = 1 - Math.exp(-dt / TAU_BAND);
     for (let i = 0; i < 8; i++) {
-      const target = this.enabled ? this._bands[i] : 0;
+      const target = this.enabled ? this._targetBands[i] : 0;
       this._bands[i] += (target - this._bands[i]) * bandAlpha;
     }
     this._low = avg(this._bands, 0, 3);
@@ -159,6 +160,7 @@ export class AudioReactiveController {
   reset() {
     this._env = 0; this._beat = 0;
     this._bands.fill(0);
+    this._targetBands.fill(0);
     this._low = this._mid = this._high = 0;
     this._envRaw = 0;
     this._history.length = 0;

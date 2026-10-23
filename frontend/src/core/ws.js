@@ -51,6 +51,7 @@ export class WSClient {
 
   connect() {
     this._closed = false;
+    if (this.connected) return Promise.resolve(this);
     // One shared "ready" promise: it settles on the first successful
     // (re)connect, so callers awaiting connect() still unblock after the
     // initial attempt failed and a later retry succeeded.

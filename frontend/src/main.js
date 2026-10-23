@@ -24,6 +24,7 @@ const bridge = new GestureUIBridge({
   cursor,
   state,
   camera: scene.camera,
+  panels: scene.panels,
   onParallax: (x, y) => scene.setCursorParallax(x, y),
 });
 
@@ -39,10 +40,6 @@ function toast(text, kind = 'info', ttl = 4200) {
   box.appendChild(el);
   while (box.children.length > 5) box.removeChild(box.firstChild);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ttl);
-}
-
-function esc(s) {
-  return String(s).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
 }
 
 const STATE_PHRASE = {
@@ -61,7 +58,7 @@ let _replyUntil = 0;
 
 function showReply(text) {
   if (!text) return;
-  _replyText = esc(text.length > 110 ? `${text.slice(0, 110)}…` : text);
+  _replyText = text.length > 110 ? `${text.slice(0, 110)}…` : text;
   const line = $('coreLine');
   line.textContent = `› ${_replyText}`;
   line.style.color = '#7ae9ff';
