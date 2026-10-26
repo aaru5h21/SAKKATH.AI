@@ -1,5 +1,6 @@
 """SQLite memory store + privacy policy."""
 
+import asyncio
 import time
 import uuid
 
@@ -23,6 +24,16 @@ async def test_message_roundtrip_and_recent_order(store):
         await store.append_message(Message(role="user", content=f"msg {i}"))
     recent = await store.recent_messages(3)
     assert [m.content for m in recent] == ["msg 2", "msg 3", "msg 4"]
+
+
+async def test_concurrent_writes_are_serialized(store):
+    await asyncio.gather(*(
+        store.append_message(Message(role="user", content=f"parallel {i}"))
+        for i in range(20)
+    ))
+    recent = await store.recent_messages(25)
+    assert len(recent) == 20
+    assert {m.content for m in recent} == {f"parallel {i}" for i in range(20)}
 
 
 async def test_session_filtering(store):

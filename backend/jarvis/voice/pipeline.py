@@ -60,6 +60,7 @@ class VoicePipeline:
         self.tts: TTSProvider | None = None
 
         self._task: asyncio.Task[None] | None = None
+        self._stt_task: asyncio.Task[None] | None = None
         self._running = False
         self._utterance: list[np.ndarray] = []
         self._utterance_ms = 0.0
@@ -144,6 +145,14 @@ class VoicePipeline:
             except (asyncio.CancelledError, Exception):  # noqa: BLE001
                 pass
             self._task = None
+        if self._stt_task is not None:
+            self._stt_task.cancel()
+            try:
+                await self._stt_task
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                pass
+            self._stt_task = None
+        self._stt_busy = False
         for sub in self._subs:
             self.bus.unsubscribe(sub)
         self._subs.clear()
@@ -224,10 +233,10 @@ class VoicePipeline:
             self._utterance.append(frame)
             self._utterance_ms += frame_ms
             if self._utterance_ms >= max_ms:
-                await self._finalize_utterance()
+                self._start_finalize()
                 return
             if update.ended:
-                await self._finalize_utterance()
+                self._start_finalize()
             return
 
         # -------- idle: look for speech onset -----------------------------
@@ -254,38 +263,57 @@ class VoicePipeline:
         await self.bus.publish(Topics.AUDIO_FRAME, analysis, source="voice")
 
     # ------------------------------------------------------------- STT step
-    async def _finalize_utterance(self) -> None:
-        samples = np.concatenate(self._utterance) if self._utterance else np.zeros(0, np.float32)
+    def _take_utterance(self) -> np.ndarray:
+        samples = (np.concatenate(self._utterance)
+                   if self._utterance else np.zeros(0, np.float32))
         self._utterance = []
         self._utterance_ms = 0.0
         self._in_utterance = False
         self.vad.reset()
+        return samples
 
-        if samples.size < int(self.voice_cfg.sample_rate * 0.05):
-            await self._set_state(AssistantState.IDLE)
+    def _start_finalize(self) -> None:
+        """Transcribe in the background so the capture loop keeps draining mic frames."""
+        if self._stt_busy:
             return
-
-        await self._set_state(AssistantState.THINKING)
-        conversation_open = time.monotonic() < self._conversation_open_until
-
+        samples = self._take_utterance()
         self._stt_busy = True
+        self._stt_task = asyncio.create_task(
+            self._process_utterance(samples), name="voice-transcribe")
+
+    async def _finalize_utterance(self) -> None:
+        samples = self._take_utterance()
+        self._stt_busy = True
+        await self._process_utterance(samples)
+
+    async def _process_utterance(self, samples: np.ndarray) -> None:
         try:
-            assert self.stt is not None
-            text = await self.stt.transcribe(samples, self.voice_cfg.sample_rate)
-        except NotConfiguredError as exc:
-            self.unavailable_reason = exc.message
-            await self._publish_skipped()
-            await self._set_state(AssistantState.ERROR)
-            return
-        except VoiceError as exc:
-            log.warning("transcription failed", extra={"error": exc.message})
-            await self.bus.publish(Topics.ASSISTANT_TRANSCRIPT,
-                                   {"role": "user", "text": "", "final": True,
-                                    "error": exc.message}, source="voice")
-            await self._set_state(AssistantState.ERROR)
-            return
+            if samples.size < int(self.voice_cfg.sample_rate * 0.05):
+                await self._set_state(AssistantState.IDLE)
+                return
+
+            await self._set_state(AssistantState.THINKING)
+            conversation_open = time.monotonic() < self._conversation_open_until
+
+            try:
+                assert self.stt is not None
+                text = await self.stt.transcribe(samples, self.voice_cfg.sample_rate)
+            except NotConfiguredError as exc:
+                self.unavailable_reason = exc.message
+                await self._publish_skipped()
+                await self._set_state(AssistantState.ERROR)
+                return
+            except VoiceError as exc:
+                log.warning("transcription failed", extra={"error": exc.message})
+                await self.bus.publish(Topics.ASSISTANT_TRANSCRIPT,
+                                       {"role": "user", "text": "", "final": True,
+                                        "error": exc.message}, source="voice")
+                await self._set_state(AssistantState.ERROR)
+                return
         finally:
             self._stt_busy = False
+            if self._stt_task is asyncio.current_task():
+                self._stt_task = None
 
         text = (text or "").strip()
         if not text:

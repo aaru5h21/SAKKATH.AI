@@ -43,6 +43,11 @@ class ServerConfig(BaseModel):
 class SecurityConfig(BaseModel):
     api_token_env: str = "JARVIS_API_TOKEN"
     allow_unauthenticated_localhost: bool = True
+    # Extra browser origins allowed to open the WebSocket (same-origin is
+    # always allowed, non-browser clients send no Origin header).
+    allowed_origins: list[str] = Field(default_factory=list)
+    # Expose the websocket ``shutdown`` command. Local Ctrl+C always works.
+    allow_remote_shutdown: bool = False
     # Domains that open_website / search_web are never allowed to open.
     blocked_domains: list[str] = Field(default_factory=list)
     allowed_url_schemes: list[str] = Field(default_factory=lambda: ["http", "https"])

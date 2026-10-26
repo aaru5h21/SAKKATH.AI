@@ -130,9 +130,13 @@ def test_swipe_right_and_left():
 
 def test_swipe_up_down():
     d = SwipeDetector(threshold=0.2, window_s=0.5, max_duration_s=0.9, cooldown_s=0.0)
-    # image y grows downward → smaller y is "up"
-    up = _feed_all(d, [(0.5, 0.8, 0.00), (0.5, 0.5, 0.05), (0.5, 0.3, 0.10)])
+    # NDC y grows upward → larger y is "up"
+    up = _feed_all(d, [(0.5, -0.8, 0.00), (0.5, -0.5, 0.05), (0.5, -0.3, 0.10)])
     assert up and up[0].direction == "SWIPE_UP"
+
+    d.reset()
+    down = _feed_all(d, [(0.5, 0.8, 0.00), (0.5, 0.5, 0.05), (0.5, 0.3, 0.10)])
+    assert down and down[0].direction == "SWIPE_DOWN"
 
 
 def test_swipe_below_threshold_is_none():

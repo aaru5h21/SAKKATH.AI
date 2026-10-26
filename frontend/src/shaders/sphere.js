@@ -147,7 +147,7 @@ void main() {
   float raster = 0.82 + 0.18 * sin(vY * 96.0 + uv.x * 400.0);
 
   float core = pow(1.0 - d * 2.0, 2.6);
-  float halo = smoothstep(0.5, 0.0, d);
+  float halo = 1.0 - smoothstep(0.0, 0.5, d);
 
   /* chromatic shearing toward the rim: blue fringes blue, red fringes red */
   vec3 fringe = vColor;

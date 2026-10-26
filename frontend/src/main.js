@@ -204,6 +204,37 @@ bus.subscribe('transport.auth', (_t, d) => {
 
 bus.subscribe('transport.retrying', () => {});
 
+bus.subscribe('transport.latency', (_t, d) => {
+  if (d?.ms != null) state.latencyMs = d.ms;
+});
+
+function applySnapshot(d) {
+  if (!d) return;
+  if (d.assistant_state) state.setAssistantState(d.assistant_state);
+  if (Array.isArray(d.tools)) state.tools = d.tools;
+  if (d.voice?.available != null) {
+    state.voiceAvailable = !!d.voice.available;
+    const btn = $('btnVoice');
+    btn.classList.toggle('on', state.voiceAvailable);
+    btn.classList.toggle('none', !state.voiceAvailable);
+    btn.textContent = state.voiceAvailable ? 'MIC ON' : 'MIC OFF';
+  }
+  if (d.vision?.available != null) {
+    state.cameraAvailable = !!d.vision.available;
+    const btn = $('btnCam');
+    btn.classList.toggle('on', state.cameraAvailable);
+    btn.classList.toggle('none', !state.cameraAvailable);
+    btn.textContent = state.cameraAvailable ? 'CAM ON' : 'CAM OFF';
+  }
+}
+
+bus.subscribe('system.snapshot', (_t, d) => applySnapshot(d));
+bus.subscribe('system.startup', (_t, d) => applySnapshot(d));
+
+bus.subscribe('*', (topic) => {
+  if (topic !== 'log.event') state.eventCount += 1;
+});
+
 bus.subscribe('hello', (_t) => {
   state.connected = true;
 });
@@ -317,6 +348,15 @@ function boot() {
 
   ws.connect().then(async () => {
     ws.send('audio.subscribe', { on: true });
+    try {
+      applySnapshot(await ws.request('state.get'));
+    } catch (_err) { /* snapshot is best-effort */ }
+    try {
+      const info = await ws.request('tool.invoke', {
+        name: 'get_system_information', args: { detail: 'standard' },
+      }, 20000);
+      if (info?.ok) state.systemInfo = info.data;
+    } catch (_err) { /* telemetry is best-effort */ }
     toast('JARVIS online', 'ok');
   }).catch((err) => {
     toast(`connection failed · ${err.message}`, 'error', 8000);

@@ -50,7 +50,7 @@ class EventBus:
         self._lock = asyncio.Lock()
         self._history: list[Event] = []
         self._history_limit = 256
-        self._pending: dict[str, asyncio.Future[Event]] = {}
+        self._pending: dict[str, list[tuple[str, asyncio.Future[Event]]]] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
 
     # -------------------------------------------------------------- subscribe
@@ -99,9 +99,7 @@ class EventBus:
         # initiating publish of a request() passes resolve_pending=False so it
         # never resolves its own future (matters when reply_topic == topic).
         if resolve_pending:
-            future = self._pending.pop(topic, None)
-            if future is not None and not future.done():
-                future.set_result(event)
+            self._resolve_pending(topic, event)
 
         for sub in [s for s in self._subs if _matches(s.pattern, topic)]:
             if sub.once:
@@ -158,7 +156,7 @@ class EventBus:
         loop = asyncio.get_running_loop()
         future: asyncio.Future[Event] = loop.create_future()
         request_id = uuid.uuid4().hex
-        self._pending[reply] = future
+        self._pending.setdefault(reply, []).append((request_id, future))
         payload = dict(data or {})
         payload["request_id"] = request_id
         try:
@@ -170,7 +168,36 @@ class EventBus:
                 f"No reply to '{topic}' within {timeout:.0f}s", detail={"topic": reply}
             ) from exc
         finally:
-            self._pending.pop(reply, None)
+            pending = self._pending.get(reply)
+            if pending is not None:
+                pending[:] = [(rid, fut) for rid, fut in pending if fut is not future]
+                if not pending:
+                    self._pending.pop(reply, None)
+
+    def _resolve_pending(self, topic: str, event: Event) -> None:
+        pending = self._pending.get(topic)
+        if not pending:
+            return
+        reply_to = str(
+            event.data.get("reply_to")
+            or event.data.get("request_id")
+            or event.correlation_id
+            or ""
+        )
+        index = 0
+        if reply_to:
+            index = next(
+                (i for i, (request_id, _future) in enumerate(pending)
+                 if request_id == reply_to),
+                -1,
+            )
+            if index < 0:
+                return
+        request_id, future = pending.pop(index)
+        if not pending:
+            self._pending.pop(topic, None)
+        if not future.done():
+            future.set_result(event)
 
     # --------------------------------------------------------------- helpers
     def _remember(self, event: Event) -> None:

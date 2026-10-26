@@ -56,6 +56,13 @@ def test_invalid_frames_rejected(raw):
         protocol.decode(raw)
 
 
+@pytest.mark.parametrize("ts", ["soon", [], {}])
+def test_malformed_timestamp_rejected(ts):
+    raw = json.dumps({"type": "command", "topic": "x", "ts": ts})
+    with pytest.raises(ProtocolError, match="ts must be a number"):
+        protocol.decode(raw)
+
+
 def test_oversized_frame_rejected():
     huge = json.dumps({"type": "command", "topic": "x", "data": {"p": "a" * (protocol.MAX_MESSAGE_BYTES + 10)}})
     with pytest.raises(ProtocolError):

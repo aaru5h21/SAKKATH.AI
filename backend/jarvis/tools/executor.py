@@ -54,20 +54,28 @@ class ConfirmationBroker:
 
     def __init__(self, bus: EventBus) -> None:
         self._bus = bus
-        self._pending: dict[str, asyncio.Future[bool]] = {}
+        self._pending: dict[str, tuple[asyncio.Future[bool], str | None]] = {}
         self._sub_id = bus.subscribe(Topics.TOOL_CONFIRMED, self._on_confirm, source="executor")
 
     async def _on_confirm(self, event: Any) -> None:
         call_id = str(event.data.get("call_id", ""))
-        future = self._pending.get(call_id)
-        if future is not None and not future.done():
+        pending = self._pending.get(call_id)
+        if pending is None:
+            return
+        future, owner = pending
+        decided_by = str(event.data.get("decided_by", ""))
+        if owner is not None and decided_by != owner:
+            log.warning("ignored tool confirmation from another client",
+                        extra={"call_id": call_id, "owner": owner, "decided_by": decided_by})
+            return
+        if not future.done():
             future.set_result(bool(event.data.get("approved", False)))
 
     async def ask(self, call_id: str, pending_event: dict[str, Any],
-                  timeout: float) -> bool:
+                  timeout: float, owner_client_id: str | None = None) -> bool:
         loop = asyncio.get_running_loop()
         future: asyncio.Future[bool] = loop.create_future()
-        self._pending[call_id] = future
+        self._pending[call_id] = (future, owner_client_id)
         await self._bus.publish(Topics.TOOL_PENDING, pending_event, source="executor")
         try:
             return await asyncio.wait_for(future, timeout=timeout)
@@ -77,7 +85,7 @@ class ConfirmationBroker:
             self._pending.pop(call_id, None)
 
     def deny_all(self) -> None:
-        for future in self._pending.values():
+        for future, _owner in self._pending.values():
             if not future.done():
                 future.set_result(False)
         self._pending.clear()
@@ -103,11 +111,11 @@ class ToolExecutor:
         *,
         initiated_by: str = ACTOR_ASSISTANT,
         correlation_id: str | None = None,
+        client_id: str | None = None,
         force_confirmation: bool = False,
     ) -> ToolResult:
         """Run ``name`` with ``arguments`` through the full safety pipeline."""
         call_id = uuid.uuid4().hex[:12]
-        spec = self.registry.get(name)
         started = asyncio.get_event_loop().time()
 
         async def publish_status(status: str, **extra: Any) -> None:
@@ -117,6 +125,7 @@ class ToolExecutor:
             }, source="executor", correlation_id=correlation_id)
 
         try:
+            spec = self.registry.get(name)
             args = self._validate(spec, arguments or {})
             self._check_permission(spec, initiated_by)
 
@@ -130,7 +139,9 @@ class ToolExecutor:
                     "permission": spec.permission.label,
                     "description": spec.description,
                     "initiated_by": initiated_by,
-                }, timeout=self.settings.tools.confirmation_timeout_s)
+                    "client_id": client_id,
+                }, timeout=self.settings.tools.confirmation_timeout_s,
+                   owner_client_id=client_id)
                 if not approved:
                     log.warning("tool confirmation denied/expired",
                                 extra={"tool": name, "call_id": call_id,

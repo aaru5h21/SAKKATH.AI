@@ -51,6 +51,14 @@ async def test_registry_dedup_and_lookup():
         reg.get("missing")
 
 
+async def test_unknown_tool_returns_structured_failure(bus, settings):
+    ex = ToolExecutor(ToolRegistry(), bus, settings)
+    result = await ex.execute("missing_tool", {}, initiated_by=ACTOR_USER)
+    assert not result.ok
+    assert "no such tool" in result.error
+    ex.close()
+
+
 async def test_read_tool_runs_for_assistant(bus, settings):
     reg = ToolRegistry()
     reg.register(_spec("read_it", handler=_ok))
@@ -102,6 +110,43 @@ async def test_confirmation_approved(bus, settings):
 
     bus.subscribe(Topics.TOOL_PENDING, approve)
     result = await ex.execute("risky", {}, initiated_by=ACTOR_SYSTEM)
+    assert result.ok
+    ex.close()
+
+
+async def test_confirmation_must_come_from_owning_client(bus, settings):
+    settings.tools.confirmation_timeout_s = 0.1
+    reg = ToolRegistry()
+    reg.register(_spec("owned", handler=_ok, risk=90, confirm=True))
+    ex = ToolExecutor(reg, bus, settings)
+
+    async def intruder(event):
+        await bus.publish(Topics.TOOL_CONFIRMED, {
+            "call_id": event.data["call_id"], "approved": True, "decided_by": "other",
+        })
+
+    bus.subscribe(Topics.TOOL_PENDING, intruder)
+    result = await ex.execute("owned", {}, initiated_by=ACTOR_SYSTEM, client_id="owner")
+
+    assert not result.ok
+    assert "not confirmed" in result.error
+    ex.close()
+
+
+async def test_owning_client_can_confirm(bus, settings):
+    reg = ToolRegistry()
+    reg.register(_spec("owned2", handler=_ok, risk=90, confirm=True))
+    ex = ToolExecutor(reg, bus, settings)
+
+    async def owner(event):
+        await bus.publish(Topics.TOOL_CONFIRMED, {
+            "call_id": event.data["call_id"], "approved": True,
+            "decided_by": event.data["client_id"],
+        })
+
+    bus.subscribe(Topics.TOOL_PENDING, owner)
+    result = await ex.execute("owned2", {}, initiated_by=ACTOR_SYSTEM, client_id="owner")
+
     assert result.ok
     ex.close()
 

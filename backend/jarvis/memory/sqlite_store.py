@@ -89,19 +89,24 @@ class SQLiteMemoryStore(MemoryStore):
             conn.commit()
             return conn, fts
 
-        self._conn, self._fts = await asyncio.to_thread(work)
+        self._conn, self._fts = await self._serialized(work)
         log.info("memory store ready", extra={"path": self.path, "fts5": self._fts})
 
     async def close(self) -> None:
         if self._conn is not None:
             conn, self._conn = self._conn, None
-            await asyncio.to_thread(conn.close)
+            await self._serialized(conn.close)
 
     @property
     def conn(self) -> sqlite3.Connection:
         if self._conn is None:
             raise MemoryError_("memory store is not initialized")
         return self._conn
+
+    async def _serialized(self, func: Any, /, *args: Any) -> Any:
+        """Run blocking sqlite work in a thread, one operation at a time."""
+        async with self._lock:
+            return await asyncio.to_thread(func, *args)
 
     # -------------------------------------------------------------- messages
     async def append_message(self, message: Message) -> str:
@@ -113,7 +118,7 @@ class SQLiteMemoryStore(MemoryStore):
                  message.content, json.dumps(message.metadata, ensure_ascii=False)),
             )
             self.conn.commit()
-        await asyncio.to_thread(_run)
+        await self._serialized(_run)
         return message.id
 
     async def recent_messages(self, limit: int, session_id: str | None = None) -> list[Message]:
@@ -128,7 +133,7 @@ class SQLiteMemoryStore(MemoryStore):
                     "SELECT * FROM messages ORDER BY ts DESC LIMIT ?", (limit,)
                 ).fetchall()
             return [_row_to_message(r) for r in reversed(rows)]
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     async def search_messages(self, query: str, limit: int = 8) -> list[SearchResult]:
         def _run() -> list[SearchResult]:
@@ -152,21 +157,21 @@ class SQLiteMemoryStore(MemoryStore):
             ).fetchall()
             return [SearchResult("message", r["content"], r["ts"], 0.0,
                                  r["id"], r["session_id"]) for r in rows]
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     async def delete_message(self, message_id: str) -> bool:
         def _run() -> bool:
             cur = self.conn.execute("DELETE FROM messages WHERE id = ?", (message_id,))
             self.conn.commit()
             return cur.rowcount > 0
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     async def delete_conversation(self, session_id: str) -> int:
         def _run() -> int:
             cur = self.conn.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
             self.conn.commit()
             return cur.rowcount
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     # ----------------------------------------------------------------- facts
     async def add_fact(self, fact: Fact) -> str:
@@ -176,7 +181,7 @@ class SQLiteMemoryStore(MemoryStore):
                 (fact.id, fact.ts, fact.content, json.dumps(fact.tags), fact.source),
             )
             self.conn.commit()
-        await asyncio.to_thread(_run)
+        await self._serialized(_run)
         return fact.id
 
     async def list_facts(self, limit: int = 100) -> list[Fact]:
@@ -185,14 +190,14 @@ class SQLiteMemoryStore(MemoryStore):
                 "SELECT * FROM facts ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
             return [Fact(r["content"], json.loads(r["tags"]), r["id"], r["ts"], r["source"])
                     for r in rows]
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     async def delete_fact(self, fact_id: str) -> bool:
         def _run() -> bool:
             cur = self.conn.execute("DELETE FROM facts WHERE id = ?", (fact_id,))
             self.conn.commit()
             return cur.rowcount > 0
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     async def search_facts(self, query: str, limit: int = 8) -> list[SearchResult]:
         def _run() -> list[SearchResult]:
@@ -200,7 +205,7 @@ class SQLiteMemoryStore(MemoryStore):
                 "SELECT id, ts, content FROM facts WHERE content LIKE ? "
                 "ORDER BY ts DESC LIMIT ?", (f"%{query}%", limit)).fetchall()
             return [SearchResult("fact", r["content"], r["ts"], 0.0, r["id"]) for r in rows]
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     # ----------------------------------------------------------- preferences
     async def set_preference(self, key: str, value: str) -> None:
@@ -211,20 +216,20 @@ class SQLiteMemoryStore(MemoryStore):
                 (key, value, time.time()),
             )
             self.conn.commit()
-        await asyncio.to_thread(_run)
+        await self._serialized(_run)
 
     async def get_preferences(self) -> dict[str, str]:
         def _run() -> dict[str, str]:
             rows = self.conn.execute("SELECT key, value FROM preferences").fetchall()
             return {r["key"]: r["value"] for r in rows}
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     async def delete_preference(self, key: str) -> bool:
         def _run() -> bool:
             cur = self.conn.execute("DELETE FROM preferences WHERE key = ?", (key,))
             self.conn.commit()
             return cur.rowcount > 0
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     # ----------------------------------------------------------- maintenance
     async def purge_older_than(self, cutoff_ts: float) -> int:
@@ -232,7 +237,7 @@ class SQLiteMemoryStore(MemoryStore):
             cur = self.conn.execute("DELETE FROM messages WHERE ts < ?", (cutoff_ts,))
             self.conn.commit()
             return cur.rowcount
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
     async def stats(self) -> dict[str, Any]:
         def _run() -> dict[str, Any]:
@@ -243,7 +248,7 @@ class SQLiteMemoryStore(MemoryStore):
             oldest = cur.execute("SELECT MIN(ts) t FROM messages").fetchone()["t"]
             return {"messages": messages, "facts": facts, "preferences": prefs,
                     "oldest_ts": oldest, "fts5": self._fts, "backend": self.name}
-        return await asyncio.to_thread(_run)
+        return await self._serialized(_run)
 
 
 def _row_to_message(row: sqlite3.Row) -> Message:

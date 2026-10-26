@@ -54,7 +54,6 @@ export class OrbitalRings {
 
     // dashed technical circle (adds the "instrument" look)
     const dashed = this._dashedCircle(def.radius * 1.045, def.color);
-    dashed.rotation.x = Math.PI / 2;
     pivot.add(dashed);
 
     // travelling nodes
@@ -104,7 +103,7 @@ export class OrbitalRings {
     const speedFactor = this._stateSpeed + this._audio.speedBoost;
     for (const ring of this.rings) {
       const { def, mesh, nodes, baseRadius } = ring;
-      ring.pivot.rotation.z += def.speed * speedFactor * dt;
+      ring.dashed.rotation.y += def.speed * speedFactor * dt;
 
       const scale = 1 + this._audio.radiusBoost;
       ring.pivot.scale.setScalar(scale);

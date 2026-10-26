@@ -101,6 +101,7 @@ class WSServer:
         self._subs: list[str] = []
         self._frontend_root = Path(settings.server.frontend_dir).resolve()
         self.assistant_state: str = "IDLE"
+        self.runtime_info: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ life
     async def start(self) -> None:
@@ -155,6 +156,10 @@ class WSServer:
     def _process_request(self, connection: ServerConnection, request: Request) -> Response | None:
         parsed = urllib.parse.urlparse(request.path)
         if parsed.path == "/ws":
+            if not self._origin_allowed(request):
+                log.warning("rejected websocket origin",
+                            extra={"origin": request.headers.get("Origin", "")})
+                return _response(403, "forbidden")
             # Pre-authorise via ?token= so browsers don't need a manual auth step.
             supplied = urllib.parse.parse_qs(parsed.query).get("token", [None])[0]
             if self.token and supplied and secrets.compare_digest(str(supplied), self.token):
@@ -168,6 +173,20 @@ class WSServer:
         if path in {"/", "/index.html"}:
             path = "/index.html"
         return self._serve_static(path)
+
+    def _origin_allowed(self, request: Request) -> bool:
+        """Reject cross-site browser WebSockets; allow same-origin and non-browser clients."""
+        origin = (request.headers.get("Origin") or "").strip().rstrip("/")
+        if not origin:
+            return True
+        configured = {item.strip().rstrip("/") for item in self.settings.security.allowed_origins}
+        if origin in configured:
+            return True
+        host = (request.headers.get("Host") or "").strip().lower()
+        if not host:
+            return False
+        parsed = urllib.parse.urlsplit(origin)
+        return parsed.scheme in {"http", "https"} and parsed.netloc.lower() == host
 
     def _serve_static(self, url_path: str) -> Response:
         root = self._frontend_root
@@ -215,10 +234,16 @@ class WSServer:
             "token_required": self.token is not None,
             "capabilities": ["chat", "tools", "audio", "hand", "voice", "panels"],
         }))
+        await client.send(protocol.event("system.snapshot", self.snapshot()))
         await self.bus.publish(Topics.CLIENT_CONNECTED, {"client_id": client_id}, source="ws_server")
         log.info("client connected", extra={"client": client_id, "authed": client.authed})
 
-        auth_deadline = asyncio.get_event_loop().time() + self.settings.server.auth_timeout_s
+        auth_task: asyncio.Task[None] | None = None
+        if not client.authed:
+            auth_task = asyncio.create_task(
+                self._enforce_auth_timeout(client, self.settings.server.auth_timeout_s),
+                name=f"auth-timeout-{client_id}",
+            )
         try:
             async for raw in conn:
                 try:
@@ -232,22 +257,34 @@ class WSServer:
                         await client.send(Message(type="pong", id=message.id))
                         continue
                     if not await self._try_auth(client, message):
-                        if asyncio.get_event_loop().time() > auth_deadline:
-                            await conn.close(1008, "authentication timeout")
-                            return
+                        continue
+                    if message.topic == "auth":
                         continue
 
                 await self._dispatch(client, message)
-                if client.authed:
-                    auth_deadline = float("inf")
         except Exception as exc:  # noqa: BLE001
             if "1001" not in str(type(exc).__name__):
                 log.debug("connection ended", extra={"client": client_id, "error": str(exc)})
         finally:
+            if auth_task is not None:
+                auth_task.cancel()
             self.clients.pop(client_id, None)
             await self.bus.publish(Topics.CLIENT_DISCONNECTED, {"client": client_id},
                                    source="ws_server")
             log.info("client disconnected", extra={"client": client_id})
+
+    async def _enforce_auth_timeout(self, client: Client, timeout: float) -> None:
+        try:
+            await asyncio.sleep(timeout)
+        except asyncio.CancelledError:
+            return
+        if client.authed:
+            return
+        log.warning("authentication timeout", extra={"client": client.id})
+        try:
+            await client.conn.close(1008, "authentication timeout")
+        except Exception:  # noqa: BLE001 - connection already gone
+            pass
 
     # ------------------------------------------------------------------ auth
     async def _try_auth(self, client: Client, message: Message) -> bool:
@@ -291,6 +328,10 @@ class WSServer:
     async def _on_bus_event(self, event: Any) -> None:
         if event.topic == Topics.ASSISTANT_STATE:
             self.assistant_state = str(event.data.get("state", self.assistant_state))
+        elif event.topic == Topics.VOICE_STATE:
+            self.runtime_info["voice"] = dict(event.data)
+        elif event.topic == Topics.CAMERA_STATE:
+            self.runtime_info["vision"] = dict(event.data)
         message = protocol.event(event.topic, event.data, event.correlation_id)
         # unauthenticated clients never receive bus traffic
         targets = [c for c in self.clients.values() if c.authed or self.token is None]
@@ -302,6 +343,14 @@ class WSServer:
                              return_exceptions=True)
 
     # ---------------------------------------------------------------- helpers
+    def snapshot(self) -> dict[str, Any]:
+        data = dict(self.runtime_info)
+        data["assistant_state"] = self.assistant_state
+        registry = getattr(self, "tool_registry", None)
+        if registry is not None:
+            data["tools"] = registry.summary()
+        return data
+
     async def broadcast_event(self, topic: str, data: dict[str, Any]) -> None:
         message = protocol.event(topic, data)
         targets = [c for c in self.clients.values() if c.authed or self.token is None]
@@ -325,6 +374,13 @@ def _response(status: int, reason: str, body: str = "",
 # --------------------------------------------------------------------------- #
 # Command handlers (topic → coroutine(server, client, message) -> dict|None)
 # --------------------------------------------------------------------------- #
+def _bool_field(data: dict[str, Any], key: str, default: bool) -> bool:
+    value = data.get(key, default)
+    if not isinstance(value, bool):
+        raise ProtocolError(f"{key} must be a boolean")
+    return value
+
+
 async def _cmd_auth(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
     ok = await server._try_auth(client, message)
     if not ok:
@@ -365,7 +421,7 @@ async def _cmd_tool_confirm(server: WSServer, client: Client, message: Message) 
 
 
 async def _cmd_audio_subscribe(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
-    client.audio_subscribed = bool(message.data.get("on", True))
+    client.audio_subscribed = _bool_field(message.data, "on", True)
     return {"on": client.audio_subscribed}
 
 
@@ -381,7 +437,7 @@ async def _cmd_ui_cursor(server: WSServer, client: Client, message: Message) -> 
 
 async def _cmd_subscribe_state(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
     """Client asks for a snapshot of current state after connecting."""
-    return {"assistant_state": server.assistant_state}
+    return server.snapshot()
 
 
 async def _cmd_tool_invoke(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
@@ -423,7 +479,7 @@ async def _cmd_voice_toggle(server: WSServer, client: Client, message: Message) 
     # would time out on the client. State arrives via `voice.state` events.
     server.bus.publish_soon(
         Topics.VOICE_TOGGLE,
-        {"on": bool(message.data.get("on", True)), "requested_by": client.id},
+        {"on": _bool_field(message.data, "on", True), "requested_by": client.id},
         source="websocket",
     )
     return {"accepted": True}
@@ -433,13 +489,15 @@ async def _cmd_vision_toggle(server: WSServer, client: Client, message: Message)
     # Non-blocking for the same reason as the voice toggle (camera/model start).
     server.bus.publish_soon(
         Topics.VISION_TOGGLE,
-        {"on": bool(message.data.get("on", True)), "requested_by": client.id},
+        {"on": _bool_field(message.data, "on", True), "requested_by": client.id},
         source="websocket",
     )
     return {"accepted": True}
 
 
 async def _cmd_shutdown(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
+    if not server.settings.security.allow_remote_shutdown:
+        raise PermissionDeniedError("remote shutdown is disabled")
     log.warning("shutdown requested via websocket", extra={"client": client.id})
     await server.bus.publish(Topics.SYSTEM_SHUTDOWN, {"reason": "websocket command",
                                                       "client": client.id}, source="ws_server")

@@ -63,6 +63,31 @@ async def test_request_reply_same_topic(bus):
     assert event.data["seen"] is True
 
 
+async def test_concurrent_requests_keep_their_own_replies(bus):
+    async def responder(event):
+        await bus.publish(
+            "answer",
+            {"value": event.data["value"], "reply_to": event.data["request_id"]},
+        )
+
+    bus.subscribe("ask", responder)
+    first, second = await asyncio.gather(
+        bus.request("ask", {"value": 1}, reply_topic="answer", timeout=2),
+        bus.request("ask", {"value": 2}, reply_topic="answer", timeout=2),
+    )
+    assert {first.data["value"], second.data["value"]} == {1, 2}
+
+
+async def test_reply_for_unknown_request_is_ignored(bus):
+    async def responder(event):
+        await bus.publish("answer", {"reply_to": "not-ours"})
+        await bus.publish("answer", {"reply_to": event.data["request_id"], "ok": True})
+
+    bus.subscribe("ask", responder)
+    event = await bus.request("ask", {}, reply_topic="answer", timeout=2)
+    assert event.data["ok"] is True
+
+
 async def test_request_timeout(bus):
     with pytest.raises(EventBusError):
         await bus.request("nobody", {}, timeout=0.1)

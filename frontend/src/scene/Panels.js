@@ -37,8 +37,8 @@ void main() {
   // frame: distance to the nearest edge (0 at border, 0.5 at centre)
   vec2 e = min(uv, 1.0 - uv);
   float edgeDist = min(e.x, e.y);
-  float frame = smoothstep(0.014, 0.0, edgeDist);
-  float corner = smoothstep(0.09, 0.0, edgeDist);
+  float frame = 1.0 - smoothstep(0.0, 0.014, edgeDist);
+  float corner = 1.0 - smoothstep(0.0, 0.09, edgeDist);
 
   float scan = 0.5 + 0.5 * sin(uv.y * 220.0 - uTime * 2.4);
   float sweep = smoothstep(0.0, 0.06, abs(fract(uv.y - uTime * 0.11) - 0.5));
@@ -60,6 +60,8 @@ void main() {
 const PANEL_DEFS = [
   { id: 'chat',    title: 'COMM',    size: [1.9, 1.35], y:  0.75, color: new THREE.Color(0x5cffb1) },
   { id: 'gestures',title: 'TRACK',   size: [1.9, 1.15], y: -0.75, color: new THREE.Color(0xa97bff) },
+  { id: 'system',  title: 'SYSTEM',  size: [1.9, 1.25], y:  0.65, color: new THREE.Color(0x4de3ff) },
+  { id: 'tools',   title: 'TOOLS',   size: [1.9, 1.25], y: -0.65, color: new THREE.Color(0xffc65c) },
 ];
 
 export class Panels {
@@ -137,7 +139,8 @@ export class Panels {
     if (!this.interactionEnabled) return null;
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObjects(this.panels.map((p) => p.mesh), false);
+    const pickable = this.panels.filter((p) => p.visible > 0.55).map((p) => p.mesh);
+    const hits = raycaster.intersectObjects(pickable, false);
     if (!hits.length) return null;
     const panel = this.panels[hits[0].object.userData.panelIndex];
     return { panel, point: hits[0].point };
@@ -188,7 +191,7 @@ export class Panels {
       this._drag = null;
     }
     for (const p of this.panels) {
-      p.offset.multiplyScalar(0.2);
+      p.offset.set(0, 0, 0);
       p.highlightTarget = 0;
     }
   }

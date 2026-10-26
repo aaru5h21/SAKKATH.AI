@@ -13,6 +13,8 @@ server:
 security:
   api_token_env: JARVIS_API_TOKEN
   allow_unauthenticated_localhost: true
+  allowed_origins: []          # extra browser origins (same-origin is implicit)
+  allow_remote_shutdown: false # Ctrl+C still shuts down locally
   allowed_url_schemes: [http, https]
   blocked_domains: []          # e.g. [example-bad-site.com]
   workspace_root: ""           # empty → <home>/JarvisWorkspace

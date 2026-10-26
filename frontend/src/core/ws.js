@@ -21,6 +21,9 @@ export class WSClient {
     this._retries = 0;
     this._closed = false;
     this._latency = 0;
+    this._pings = new Map();
+    this._pingTimer = null;
+    this._pingSeq = 0;
     this._ready = null;
     this._readyResolve = null;
     this._readyReject = null;
@@ -32,9 +35,9 @@ export class WSClient {
    * Calling this tears down the current socket and reconnects immediately.
    */
   setEndpoint(url, token) {
+    if (token !== undefined) this.token = token;   // memory only
     if (url) this.url = url;
     else this.url = defaultURL(this.token);
-    if (token !== undefined) this.token = token;   // memory only
     this.authed = false;
     this._retries = 0;
     this._closed = false;
@@ -90,6 +93,7 @@ export class WSClient {
       this.connected = true;
       this._retries = 0;
       this.bus.emit('transport.state', { connected: true });
+      this._startPing();
       if (this.token) {
         this.request('auth', { token: this.token }).then((res) => {
           this.authed = res?.ok !== false;
@@ -119,6 +123,7 @@ export class WSClient {
     ws.onclose = (evt) => {
       this.connected = false;
       this.authed = false;
+      this._stopPing();
       this.bus.emit('transport.state', {
         connected: false, code: evt.code, intentional: this._closed,
       });
@@ -147,6 +152,7 @@ export class WSClient {
       return;
     }
 
+    if (msg.type === 'pong') { this._onPong(msg); return; }
     if (msg.type === 'ping') { this._send({ ...msg, type: 'pong' }); return; }
     if (msg.type === 'hello') {
       this.hello = msg.data;
@@ -180,6 +186,30 @@ export class WSClient {
     if (msg.type === 'event') {
       this.bus.emit(msg.topic, { ...msg.data, _ts: msg.ts, _id: msg.id });
     }
+  }
+
+  _startPing() {
+    this._stopPing();
+    this._pingTimer = setInterval(() => {
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+      const id = `ping${++this._pingSeq}`;
+      this._pings.set(id, performance.now());
+      this._send({ v: 1, type: 'ping', id, topic: '', ts: Date.now() / 1000, data: {} });
+    }, 5000);
+  }
+
+  _stopPing() {
+    if (this._pingTimer) clearInterval(this._pingTimer);
+    this._pingTimer = null;
+    this._pings.clear();
+  }
+
+  _onPong(msg) {
+    const sent = this._pings.get(msg.id);
+    if (sent == null) return;
+    this._pings.delete(msg.id);
+    this._latency = Math.round(performance.now() - sent);
+    this.bus.emit('transport.latency', { ms: this._latency });
   }
 
   _send(frame) {

@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from jarvis.voice.audio import AudioAnalyser, RingBuffer
+from jarvis.voice.audio import AudioAnalyser, Microphone, RingBuffer
 
 SR = 16000
 
@@ -64,6 +64,17 @@ def test_deterministic():
     b = AudioAnalyser(SR)
     sample = _tone(500)
     assert a.analyse(sample) == b.analyse(sample)
+
+
+def test_microphone_drain_discards_stale_frames():
+    mic = Microphone()
+    for _ in range(5):
+        mic._queue.put_nowait(np.zeros(16, dtype=np.float32))
+    assert mic._queue.qsize() == 5
+
+    mic.drain()
+
+    assert mic._queue.empty()
 
 
 def test_ring_buffer_bounds_and_order():

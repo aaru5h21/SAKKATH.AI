@@ -31,7 +31,7 @@ void main() {
   vec2 uv = gl_PointCoord - 0.5;
   float d = length(uv);
   if (d > 0.5) discard;
-  float a = smoothstep(0.5, 0.0, d) * vTwinkle * (0.35 + 0.65 * (1.0 - vDepth));
+  float a = (1.0 - smoothstep(0.0, 0.5, d)) * vTwinkle * (0.35 + 0.65 * (1.0 - vDepth));
   vec3 col = mix(vec3(0.55, 0.82, 1.0), vec3(1.0, 0.95, 0.85), vTwinkle * 0.5);
   gl_FragColor = vec4(col, a * 0.7);
 }
@@ -71,7 +71,7 @@ void main() {
   vec2 uv = gl_PointCoord - 0.5;
   float d = length(uv);
   if (d > 0.5) discard;
-  float a = smoothstep(0.5, 0.0, d) * vFade * uBrightness;
+  float a = (1.0 - smoothstep(0.0, 0.5, d)) * vFade * uBrightness;
   gl_FragColor = vec4(uColor * (0.5 + vFade), a);
 }
 `;

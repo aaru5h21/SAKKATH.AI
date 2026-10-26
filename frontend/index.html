@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>JARVIS // CORE</title>
+  <style>
+    :root {
+      --cyan: #4de3ff;
+      --cyan-dim: rgba(77, 227, 255, 0.32);
+      --panel: rgba(3, 12, 20, 0.72);
+      --line: rgba(77, 227, 255, 0.18);
+      --text: #d8f6ff;
+      --muted: #7498a8;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; margin: 0; overflow: hidden;
+      background: #02040a; color: var(--text);
+      font-family: Consolas, "SFMono-Regular", ui-monospace, monospace;
+    }
+    #app { position: fixed; inset: 0; }
+    #app canvas { display: block; width: 100%; height: 100%; }
+    #hud {
+      position: fixed; inset: 0; pointer-events: none;
+      display: grid; grid-template-rows: auto 1fr auto; padding: 22px 26px;
+    }
+    #hud button, #hud input { pointer-events: auto; font: inherit; }
+    .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+    .brand { letter-spacing: 0.34em; font-size: 13px; color: var(--cyan); text-shadow: 0 0 18px var(--cyan-dim); }
+    .brand small { display: block; margin-top: 5px; letter-spacing: 0.18em; color: var(--muted); font-size: 10px; }
+    .controls { display: flex; gap: 8px; }
+    .chip {
+      border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+      padding: 7px 11px; border-radius: 3px; cursor: pointer; letter-spacing: 0.12em; font-size: 11px;
+    }
+    .chip.on { color: #06151b; background: var(--cyan); border-color: var(--cyan); }
+    .chip.none { opacity: 0.55; }
+    #coreReadout {
+      align-self: center; justify-self: center; text-align: center; transform: translateY(-6vh);
+      text-shadow: 0 0 28px rgba(0, 0, 0, 0.8);
+    }
+    #coreState {
+      font-size: clamp(42px, 7vw, 92px); line-height: 0.95; letter-spacing: 0.18em;
+      font-weight: 600; color: var(--cyan);
+    }
+    #coreLine { margin-top: 12px; color: var(--muted); font-size: 13px; letter-spacing: 0.14em; min-height: 1.2em; }
+    .bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+    #confirmCard {
+      display: none; width: min(380px, 90vw); border: 1px solid rgba(255, 198, 92, 0.45);
+      background: rgba(20, 14, 2, 0.88); padding: 14px 16px; border-radius: 4px;
+      box-shadow: 0 0 42px rgba(255, 198, 92, 0.12);
+    }
+    #confirmCard.show { display: block; }
+    #confirmCard h2 { margin: 0 0 7px; font-size: 12px; letter-spacing: 0.2em; color: #ffc65c; }
+    #confirmDesc { font-size: 13px; line-height: 1.4; }
+    #confirmArgs { margin-top: 7px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .confirm-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .confirm-actions button { flex: 1; padding: 7px; border-radius: 3px; cursor: pointer; }
+    #confirmApprove { background: #ffc65c; border: 1px solid #ffc65c; color: #1a1202; }
+    #confirmDeny { background: transparent; border: 1px solid #ff6f85; color: #ff9aab; }
+    #chatBar {
+      display: flex; gap: 9px; width: min(560px, 90vw);
+      border: 1px solid var(--line); background: var(--panel); padding: 8px; border-radius: 4px;
+    }
+    #chatInput {
+      flex: 1; min-width: 0; background: transparent; border: 0; outline: 0;
+      color: var(--text); padding: 7px 9px; letter-spacing: 0.04em;
+    }
+    #chatInput::placeholder { color: rgba(116, 152, 168, 0.7); }
+    #btnSend {
+      background: var(--cyan); color: #06151b; border: 0; border-radius: 3px;
+      padding: 7px 16px; cursor: pointer; letter-spacing: 0.14em;
+    }
+    #toasts {
+      position: fixed; right: 24px; bottom: 88px; display: flex; flex-direction: column;
+      gap: 7px; width: min(330px, 80vw); pointer-events: none;
+    }
+    .toast {
+      padding: 9px 11px; border-left: 2px solid var(--cyan); background: rgba(3, 12, 20, 0.9);
+      color: var(--text); font-size: 11px; line-height: 1.35; transition: opacity 0.35s, transform 0.35s;
+    }
+    .toast.ok { border-color: #5cffb1; }
+    .toast.error { border-color: #ff4d6d; }
+    .toast.out { opacity: 0; transform: translateX(8px); }
+    #handCursor {
+      position: fixed; width: 17px; height: 17px; margin: -8px 0 0 -8px; border-radius: 50%;
+      border: 1px solid var(--cyan); box-shadow: 0 0 15px var(--cyan-dim);
+      opacity: 0; pointer-events: none; transition: opacity 0.15s;
+    }
+    #cursorLabel {
+      position: fixed; margin: 13px 0 0 13px; color: var(--muted); font-size: 10px;
+      letter-spacing: 0.1em; pointer-events: none; opacity: 0;
+    }
+    @media (max-width: 720px) {
+      #hud { padding: 14px; }
+      .bottom { flex-direction: column; align-items: stretch; }
+      #chatBar { width: 100%; }
+      #toasts { bottom: 150px; right: 14px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="app" aria-label="JARVIS holographic core"></main>
+  <div id="hud">
+    <header class="topbar">
+      <div class="brand">JARVIS // CORE<small>personal assistant interface</small></div>
+      <div class="controls">
+        <button id="btnVoice" class="chip none" type="button">MIC OFF</button>
+        <button id="btnCam" class="chip none" type="button">CAM OFF</button>
+      </div>
+    </header>
+    <section id="coreReadout" aria-live="polite">
+      <div id="coreState">IDLE</div>
+      <div id="coreLine">Standing by.</div>
+    </section>
+    <footer class="bottom">
+      <div id="confirmCard" role="alertdialog" aria-labelledby="confirmDesc">
+        <h2>CONFIRMATION REQUIRED</h2>
+        <div id="confirmDesc"></div>
+        <div id="confirmArgs"></div>
+        <div class="confirm-actions">
+          <button id="confirmApprove" type="button">APPROVE</button>
+          <button id="confirmDeny" type="button">DENY</button>
+        </div>
+      </div>
+      <form id="chatBar" autocomplete="off">
+        <input id="chatInput" type="text" placeholder="type a command…" aria-label="Command">
+        <button id="btnSend" type="submit">SEND</button>
+      </form>
+    </footer>
+  </div>
+  <div id="handCursor"></div>
+  <div id="cursorLabel"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <noscript>JARVIS needs JavaScript and WebGL.</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

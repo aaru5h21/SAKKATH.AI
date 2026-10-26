@@ -161,6 +161,20 @@ def _decode_mp3(payload: bytes) -> tuple[np.ndarray, int]:
     return samples, 24000
 
 
+def _pyttsx3_rate(value: str, default: int = 180) -> int:
+    text = str(value or "").strip()
+    if text.endswith("%"):
+        try:
+            percent = int(text[:-1])
+        except ValueError:
+            return default
+        return max(50, min(400, round(default * (1 + percent / 100))))
+    try:
+        return max(50, min(400, int(text)))
+    except ValueError:
+        return default
+
+
 def build_tts(settings: Settings) -> TTSProvider:
     provider = settings.voice.tts_provider
     if provider == "pyttsx3":
@@ -168,7 +182,8 @@ def build_tts(settings: Settings) -> TTSProvider:
             import pyttsx3  # noqa: F401
         except ImportError as exc:
             raise NotConfiguredError("pyttsx3 is not installed (pip install pyttsx3)") from exc
-        return Pyttsx3TTS()
+        return Pyttsx3TTS(rate=_pyttsx3_rate(settings.voice.tts_rate),
+                          voice=settings.voice.tts_voice or None)
     if provider == "edge_tts":
         return EdgeTTS(settings.voice.tts_voice, settings.voice.tts_rate)
     raise NotConfiguredError(f"unknown voice.tts_provider: {provider}")

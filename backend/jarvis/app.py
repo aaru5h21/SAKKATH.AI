@@ -18,7 +18,7 @@ from jarvis.errors import JarvisError, NotConfiguredError
 from jarvis.events.bus import EventBus
 from jarvis.events.types import AssistantState, Topics
 from jarvis.llm import build_provider
-from jarvis.logging_setup import get_logger
+from jarvis.logging_setup import get_logger, set_client_log_sink
 from jarvis.memory import MemoryManager, MemoryPolicy, SQLiteMemoryStore
 from jarvis.memory.tools import register_memory_tools
 from jarvis.tools import ToolExecutor, ToolRegistry
@@ -28,6 +28,20 @@ from jarvis.vision import GestureController
 from jarvis.voice import VoicePipeline
 
 log = get_logger("app")
+
+
+def _coerce_bool(value: Any, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {"true", "1", "yes", "on"}:
+            return True
+        if lowered in {"false", "0", "no", "off"}:
+            return False
+    if isinstance(value, (int, float)) and value in {0, 1}:
+        return bool(value)
+    return default
 
 
 class JarvisApp:
@@ -51,6 +65,9 @@ class JarvisApp:
     # ------------------------------------------------------------------ build
     async def start(self) -> None:
         self._started = True
+        set_client_log_sink(
+            lambda payload: self.bus.publish_soon(
+                Topics.CLIENT_LOG, payload, source="logging"))
         log.info("starting JARVIS", extra={"config": redact(self.settings)})
 
         # 0. workspace ---------------------------------------------------
@@ -124,13 +141,22 @@ class JarvisApp:
         self._install_signal_handlers()
 
         self._started = True
-        await self.bus.publish(Topics.SYSTEM_STARTUP, {
+        startup = {
             "tools": self.registry.names(),
             "voice": self.voice.available,
             "vision": self.gestures.available,
             "llm": self.llm.describe(),
             "port": self.settings.server.port,
-        }, source="app")
+        }
+        self.server.runtime_info.update({
+            "voice": {"state": "idle" if self.voice.available else "stopped",
+                      "available": self.voice.available},
+            "vision": {"state": "running" if self.gestures.available else "stopped",
+                       "available": self.gestures.available},
+            "llm": startup["llm"],
+            "port": startup["port"],
+        })
+        await self.bus.publish(Topics.SYSTEM_STARTUP, startup, source="app")
         log.info("JARVIS ready", extra={
             "port": self.settings.server.port,
             "tools": len(self.registry),
@@ -169,7 +195,7 @@ class JarvisApp:
         """Runtime enable/disable of the voice pipeline from the HUD."""
         if self.voice is None:
             return
-        want_on = bool(event.data.get("on", True))
+        want_on = _coerce_bool(event.data.get("on"), True)
         if want_on:
             # Arming the mic = push-to-talk: the next utterance is accepted
             # even if the wake word isn't heard (the main thing that made the
@@ -182,6 +208,12 @@ class JarvisApp:
                                        {"state": "STARTING", "available": False},
                                        source="app")
                 await self.voice.start()
+            if not self.voice.available:
+                await self.bus.publish(Topics.VOICE_STATE, {
+                    "state": "error", "available": False,
+                    "reason": self.voice.unavailable_reason or "voice unavailable",
+                }, source="app")
+                return
             self.voice.open_conversation()
         elif not want_on and (self.voice.available or self.voice._running):
             await self.voice.stop()
@@ -193,7 +225,7 @@ class JarvisApp:
         """Runtime enable/disable of camera + hand tracking from the HUD."""
         if self.gestures is None:
             return
-        want_on = bool(event.data.get("on", True))
+        want_on = _coerce_bool(event.data.get("on"), True)
         if want_on:
             self.settings.vision.enabled = True
             if not self.gestures.available:
@@ -203,6 +235,12 @@ class JarvisApp:
                                        {"state": "starting", "available": False},
                                        source="app")
                 await self.gestures.start()
+            if not self.gestures.available:
+                await self.bus.publish(Topics.CAMERA_STATE, {
+                    "state": "error", "available": False,
+                    "reason": self.gestures.unavailable_reason or "camera unavailable",
+                }, source="app")
+                return
         elif self.gestures.available or self.gestures._running:
             await self.gestures.stop()
         await self.bus.publish(Topics.CAMERA_STATE,
@@ -219,6 +257,7 @@ class JarvisApp:
         if not self._started:
             return
         log.info("shutting down")
+        set_client_log_sink(None)
         for task in self._warmup:
             task.cancel()
         self._warmup.clear()

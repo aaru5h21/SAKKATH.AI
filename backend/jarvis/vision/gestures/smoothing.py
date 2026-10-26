@@ -68,7 +68,7 @@ class SwipeEvent:
 class SwipeDetector:
     """Detects swipes from palm-position history.
 
-    Coordinates are normalized 0..1 image space (or NDC — only deltas matter).
+    Coordinates are normalized device coordinates (y grows upward).
     A swipe needs a displacement ≥ ``threshold`` inside ``max_duration_s``,
     with the dominant axis defining direction, and fires at most once per
     ``cooldown_s``.
@@ -104,7 +104,7 @@ class SwipeDetector:
         if abs(dx) >= self.threshold and abs(dx) >= abs(dy):
             direction = "SWIPE_RIGHT" if dx > 0 else "SWIPE_LEFT"
         elif abs(dy) >= self.threshold:
-            direction = "SWIPE_UP" if dy < 0 else "SWIPE_DOWN"   # image y grows down
+            direction = "SWIPE_UP" if dy > 0 else "SWIPE_DOWN"   # NDC y grows up
         else:
             return None
 

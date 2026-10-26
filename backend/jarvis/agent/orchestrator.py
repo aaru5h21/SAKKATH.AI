@@ -30,7 +30,7 @@ from jarvis.events.types import AssistantState, Event, Topics
 from jarvis.llm.base import ChatMessage, LLMProvider, LLMResponse, ToolCall
 from jarvis.logging_setup import get_logger
 from jarvis.memory.manager import MemoryManager
-from jarvis.tools.executor import ACTOR_SYSTEM, ACTOR_USER, ToolExecutor
+from jarvis.tools.executor import ACTOR_USER, ToolExecutor
 from jarvis.tools.registry import ToolRegistry
 from jarvis.voice.pipeline import VoicePipeline
 
@@ -79,8 +79,12 @@ class Orchestrator:
         text = str(event.data.get("text", "")).strip()
         if not text:
             return
-        await self.handle(text, source=str(event.data.get("source", "text")),
-                          correlation_id=event.correlation_id or event.event_id)
+        await self.handle(
+            text,
+            source=str(event.data.get("source", "text")),
+            client_id=str(event.data.get("client_id") or "") or None,
+            correlation_id=event.correlation_id or event.event_id,
+        )
 
     async def _on_voice_utterance(self, event: Event) -> None:
         text = str(event.data.get("text", "")).strip()
@@ -91,13 +95,19 @@ class Orchestrator:
 
     # ------------------------------------------------------------ main flow
     async def handle(self, text: str, *, source: str = "text",
-                     correlation_id: str | None = None) -> str:
+                     correlation_id: str | None = None,
+                     client_id: str | None = None,
+                     initiated_by: str = ACTOR_USER) -> str:
         cid = correlation_id or f"req-{int(time.time() * 1000)}"
         if self._busy:
+            busy_text = "I'm still working on the previous request."
             await self.bus.publish(Topics.ASSISTANT_TRANSCRIPT, {
-                "role": "assistant",
-                "text": "I'm still working on the previous request.",
+                "role": "assistant", "text": busy_text,
                 "final": True, "error": "busy",
+            }, source="orchestrator", correlation_id=cid)
+            await self.bus.publish(Topics.CHAT_RESPONSE, {
+                "text": busy_text, "source": source, "duration_s": 0.0,
+                "error": "busy",
             }, source="orchestrator", correlation_id=cid)
             return ""
         self._busy = True
@@ -106,7 +116,7 @@ class Orchestrator:
                                             "text": text[:200]})
 
         try:
-            reply = await self._run(text, source, cid)
+            reply = await self._run(text, source, cid, initiated_by, client_id)
         except NotConfiguredError as exc:
             log.warning("request not configured", extra={"correlation_id": cid,
                                                          "reason": exc.message})
@@ -136,7 +146,8 @@ class Orchestrator:
         return reply
 
     # ---------------------------------------------------------- the LLM loop
-    async def _run(self, text: str, source: str, cid: str) -> str:
+    async def _run(self, text: str, source: str, cid: str,
+                   initiated_by: str, client_id: str | None) -> str:
         await self._set_state(AssistantState.THINKING)
 
         # --- memory: short-term context, explicit facts, preferences, search
@@ -176,7 +187,8 @@ class Orchestrator:
                                         tool_calls=response.tool_calls))
             await self._set_state(AssistantState.EXECUTING)
             for call in response.tool_calls:
-                tool_text = await self._execute_tool(call, cid, source)
+                tool_text = await self._execute_tool(
+                    call, cid, initiated_by, client_id)
                 messages.append(ChatMessage(role="tool", content=tool_text,
                                             tool_call_id=call.id,
                                             name=call.name))
@@ -195,17 +207,18 @@ class Orchestrator:
         }, source="orchestrator", correlation_id=cid)
         return final_text
 
-    async def _execute_tool(self, call: ToolCall, cid: str, source: str) -> str:
+    async def _execute_tool(self, call: ToolCall, cid: str,
+                            initiated_by: str, client_id: str | None) -> str:
         """Run one tool call and return text for the LLM (never raw exceptions)."""
         log.info("tool call requested", extra={
             "correlation_id": cid, "tool": call.name, "tool_args": call.arguments})
         # The user initiated this request; the model only proposes the action.
-        actor = ACTOR_USER if source in {"text", "voice"} else ACTOR_SYSTEM
         result = await self.executor.execute(
             call.name,
             call.arguments,
-            initiated_by=actor,
+            initiated_by=initiated_by,
             correlation_id=cid,
+            client_id=client_id,
         )
         return result.as_text()
 

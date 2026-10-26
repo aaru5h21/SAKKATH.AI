@@ -82,13 +82,22 @@ def decode(raw: str | bytes) -> Message:
     if not isinstance(version, int) or version > PROTOCOL_VERSION:
         raise ProtocolError(f"unsupported protocol version: {version}")
 
+    raw_ts = obj.get("ts")
+    if raw_ts is None:
+        ts = time.time()
+    else:
+        try:
+            ts = float(raw_ts)
+        except (TypeError, ValueError) as exc:
+            raise ProtocolError("ts must be a number") from exc
+
     return Message(
         type=msg_type,
         topic=topic,
         data=data,
         id=str(obj.get("id") or uuid.uuid4().hex),
         v=version,
-        ts=float(obj.get("ts") or time.time()),
+        ts=ts,
     )
 
 

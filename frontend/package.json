@@ -1,0 +1,13 @@
+{
+  "name": "jarvis-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "JARVIS Three.js HUD",
+  "scripts": {
+    "test": "node --test tests/audio_reactive.test.js tests/state.test.js tests/ws_auth.test.js"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

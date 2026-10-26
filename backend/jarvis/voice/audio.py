@@ -158,6 +158,7 @@ class Microphone:
                 "microphone input unavailable: install sounddevice "
                 f"(pip install sounddevice) — {exc}") from exc
         frame_samples = int(self.sample_rate * self.frame_ms / 1000)
+        self.drain()
         try:
             self._stream = sd.InputStream(
                 samplerate=self.sample_rate, channels=1, dtype="float32",
@@ -177,6 +178,7 @@ class Microphone:
                 self._stream.close()
             finally:
                 self._stream = None
+        self.drain()
 
     def read(self, timeout: float = 0.05) -> np.ndarray | None:
         try:

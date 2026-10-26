@@ -53,6 +53,21 @@ test('no-token client waits for hello and rejects when the server requires auth'
   assert.equal(ws.authed, false);
 });
 
+test('setEndpoint rebuilds the default URL with the new token', async () => {
+  installBrowserStubs();
+  const ws = new WSClient(new EventBus(), {
+    url: 'ws://old/ws', token: 'old-token', autoReconnect: false,
+  });
+
+  const ready = ws.setEndpoint(undefined, 'new token');
+  ready.catch(() => {});
+
+  assert.equal(ws.url, 'ws://localhost/ws?token=new%20token');
+  assert.equal(ws.token, 'new token');
+  ws.close();
+  await ready.catch(() => {});
+});
+
 test('no-token client becomes ready when hello reports local auth', async () => {
   installBrowserStubs();
   const ws = new WSClient(new EventBus(), {
