@@ -49,10 +49,8 @@ Jarvis/
 │   │   │   ├── wake.py             # wake-word detection
 │   │   │   ├── stt.py              # STTProvider interface + implementations
 │   │   │   ├── tts.py              # TTSProvider interface + implementations
-│   │   │   ├── analysis.py         # real FFT amplitude/band analysis for visualization
 │   │   │   └── pipeline.py         # microphone→VAD→STT→agent→TTS state machine
 │   │   ├── vision/
-│   │   │   ├── camera.py           # camera capture (lazy OpenCV import)
 │   │   │   └── gestures/
 │   │   │       ├── landmarks.py    # geometry helpers over 21-point hands
 │   │   │       ├── classifier.py   # landmarks → high-level gesture (pure, testable)
@@ -67,7 +65,7 @@ Jarvis/
     └── src/
         ├── main.js                 # bootstrap
         ├── core/                   # ws client, event bus, state machine, protocol
-        ├── scene/                  # SceneManager, CoreSphere, rings, particles, panels, HUD, bloom
+        ├── scene/                  # SceneManager, CoreSphere, rings, particles, panels, bloom
         ├── shaders/                # GLSL as JS template strings
         ├── audio/                  # AudioReactiveController
         └── hand/                   # cursor smoothing + gesture→UI bridge
@@ -120,33 +118,51 @@ Transport: **JSON over WebSocket**, one connection per device, `ws://host:8765/w
 
 | Topic | Payload |
 |---|---|
-| `hello` | `{server, protocol_version, capabilities[], token_required}` |
+| `hello` | `{server, protocol_version, client_id, authed, token_required, capabilities[]}` |
+| `system.snapshot` | `{assistant_state, tools[] (name, description, permission, risk), voice, vision, llm, port}` |
+| `system.startup` | `{tools: string[], voice: bool, vision: bool, llm, port}` |
+| `system.error` | `{message, ...}` |
 | `assistant.state` | `{state: IDLE\|LISTENING\|THINKING\|SPEAKING\|EXECUTING\|ERROR}` |
-| `assistant.transcript` | `{role: user\|assistant, text, final: bool}` |
-| `tool.pending` | `{call_id, tool, args, risk, description}` — needs confirmation |
-| `tool.status` | `{call_id, status: running\|ok\|failed\|timeout\|denied, result?, error?}` |
-| `audio.frame` | `{rms, bands[8], beat, volume}` normalized 0..1 (TTS/mic analysis) |
-| `hand.gesture` | `{name, data}` e.g. `PINCH_START`, `SWIPE_LEFT`, `FIST` |
-| `hand.cursor` | `{x, y, z, confidence}` — NDC coords −1..1, smoothed server-side |
-| `panel.command` | `{action: switch\|open\|close, target}` |
-| `log` | `{level, message, fields}` (dev mirror) |
-| `error` | `{code, message, detail?}` |
+| `assistant.transcript` | `{role: user\|assistant, text, final: bool, error?}` |
+| `chat.response` | `{text, source, duration_s, error?}` |
+| `tool.pending` | `{call_id, tool, args, risk, permission, description, client_id}` ? needs confirmation |
+| `tool.status` | `{call_id, status: running\|ok\|failed\|denied, result?, error?}` |
+| `audio.frame` | `{rms, bands[8], beat, beat_detected, volume}` normalized 0..1 |
+| `gesture.event` | `{name, data}` e.g. `PINCH_START`, `SWIPE_LEFT`, `FIST_END` |
+| `hand.cursor` | `{x, y, raw_x, raw_y, confidence, pinching, handedness}` ? NDC coords -1..1, smoothed server-side |
+| `voice.state` | `{state, available?, reason?}` |
+| `camera.state` | `{state, available, reason?}` |
+| `log` | `{ts, level, logger, msg, ...}` (WARNING+ dev mirror) |
+
+Error replies to commands use a frame of `type: "error"`; there is no separate
+broadcast `error` topic.
 
 ### Client → server (commands)
 
 | Topic | Payload | Reply |
 |---|---|---|
-| `auth` | `{token}` | `result: {ok}` |
-| `chat.submit` | `{text, source: text\|voice}` | `assistant.state` → transcript → tool status → reply |
-| `tool.confirm` | `{call_id, approved: bool}` | `tool.status` |
-| `ui.cursor` | `{x, y}` (fallback pointer) | — |
-| `audio.subscribe` | `{on: bool}` | controls `audio.frame` stream |
-| `shutdown` | `{}` (local only, token required) | graceful shutdown |
+| `auth` | `{token}` | `{ok: true}` |
+| `chat.submit` | `{text, source: text\|voice}` | `{accepted, correlation_id}`; results arrive as events |
+| `tool.confirm` | `{call_id, approved: bool}` | `{call_id, approved}`; only the owning client can decide |
+| `tools.list` | `{}` | `{tools[]}` |
+| `tool.invoke` | `{name, args}` | READ-only tool result; higher permissions are rejected |
+| `voice.toggle` | `{on: bool}` | `{accepted: true}` |
+| `vision.toggle` | `{on: bool}` | `{accepted: true}` |
+| `ui.cursor` | `{x, y}` (fallback pointer) | `{}` |
+| `audio.subscribe` | `{on: bool}` | `{on}`; controls `audio.frame` stream |
+| `state.get` | `{}` | the current `system.snapshot` payload |
+| `shutdown` | `{}` | graceful shutdown; disabled unless `security.allow_remote_shutdown` |
+
+The frontend also sends `type: "ping"` frames every five seconds; the server replies
+with `type: "pong"` carrying the same `id`, which drives the HUD latency readout.
 
 ### Auth
-`JARVIS_API_TOKEN` env var. If set, first message must be `auth`. Same token may be
-passed as `?token=` for browser convenience. Without a token configured the server
-binds to `127.0.0.1` only.
+`JARVIS_API_TOKEN` env var. If set, the first command must be `auth`. The same token
+may be passed as `?token=` for browser convenience. Without a token configured the
+server permits only loopback bindings (`127.0.0.1`, `localhost`, `::1`). Unauthenticated
+sockets are closed after `server.auth_timeout_s`. Browser `Origin` headers must be
+same-origin or listed in `security.allowed_origins`; non-browser clients without an
+`Origin` header are allowed.
 
 ---
 
@@ -177,17 +193,19 @@ mic ─▶ VAD(speech segments) ─▶ wake-word gate ─▶ STT ─▶ [same as
 ### Gestures
 ```
 camera ─▶ MediaPipe ─▶ landmarks ─▶ classifier(pure) ─▶ smoothing/debounce
-   ──hand.gesture / hand.cursor──▶ WS ─▶ GestureUIBridge (cursor/pinch/drag/swipe/panels)
+   ──gesture.event / hand.cursor──▶ WS ─▶ GestureUIBridge (cursor/pinch/drag/swipe/panels)
 ```
 
 ---
 
 ## 5. Event system
 
-- `EventBus.publish(topic, data, source)` — fire and forget, schedules handlers.
-- `subscribe("tool.*", handler)` — glob wildcards; exact matches win ordering.
+- `EventBus.publish(topic, data, source)` awaits matching handlers; use
+  `publish_soon(...)` for fire-and-forget work.
+- `subscribe("tool.*", handler)` uses glob wildcards; exact matches are ordered first.
 - Handlers may be sync or async; exceptions are caught, logged, never break the bus.
-- `request(topic, data, timeout)` for request/reply over the bus (used for confirmations).
+- `request(topic, data, timeout)` is available for request/reply. Tool confirmations
+  instead resolve a dedicated future when `tool.confirmed` arrives.
 - Every module receives the bus at construction — it is the *only* cross-module channel
   besides the orchestrator's direct façade calls.
 
@@ -203,8 +221,8 @@ ToolSpec(
   name="open_application",
   description="...",
   parameters={JSON Schema},          # strict, additionalProperties: false
-  permission=PermissionLevel.SYSTEM, # NONE | READ | SYSTEM | DANGEROUS
-  requires_confirmation=None,        # None | "always" | "when risk >= X"
+  permission=PermissionLevel.SYSTEM, # READ | SYSTEM | DANGEROUS
+  requires_confirmation=None,        # None = derive from permission/risk; bool overrides
   timeout_s=15.0,
   handler=async fn(args, ctx) -> ToolResult,
 )
@@ -216,9 +234,11 @@ timeout-wrapped run → structured ToolResult(ok/data/error) → event log`.
 **Hard rules**
 - No `eval`, no `exec`, no generated Python, no arbitrary shell. Every tool is a
   hand-written function with a closed argument set.
-- `PermissionLevel.DANGEROUS` tools always require explicit confirmation.
-- Confirmation is a bus `request()` answered by the frontend (`tool.confirm`) or a
-  CLI prompt; it expires after N seconds (fail-closed → denied).
+- `PermissionLevel.DANGEROUS` tools always require explicit confirmation. `SYSTEM`
+  tools also require confirmation when their risk is at or above
+  `security.auto_confirm_below_risk`.
+- Confirmation is answered by the frontend (`tool.confirm`) and is bound to the
+  client that initiated the request; it expires after N seconds (fail-closed -> denied).
 - Adding a tool = one file in `tools/builtin/` + `register(registry)` call.
 
 Included tools: `open_application`, `open_website`, `search_web`, `take_screenshot`,
@@ -231,8 +251,11 @@ Included tools: `open_application`, `open_website`, `search_web`, `take_screensh
 1. **No shell/eval.** Fixed tool set with validated args only.
 2. **Secrets in env** (`.env`), never in yaml, never logged (config redacts keys).
 3. **Network binding**: localhost by default; non-loopback requires `JARVIS_API_TOKEN`.
-4. **Confirmation**: `SYSTEM` tools run after policy check, `DANGEROUS` always need
-   user confirmation through the UI/CLI.
+   Browser origins are same-origin plus `security.allowed_origins`; unauthenticated
+   sockets are closed after `server.auth_timeout_s`; remote shutdown is off by default.
+4. **Confirmation**: `DANGEROUS` tools always need confirmation; `SYSTEM` tools need
+   it when their risk reaches the configured threshold. Decisions are bound to the
+   initiating client.
 5. **URL allow/deny** for `open_website` (scheme `http/https` only, optional blocklist).
 6. **Path confinement** for file-adjacent tools under a configured workspace root.
 7. **Memory privacy**: `policy.py` filters secrets (cards, keys, emails patterns)
@@ -247,12 +270,13 @@ Included tools: `open_application`, `open_website`, `search_web`, `take_screensh
 
 `MemoryManager` (façade) → `MemoryStore` (ABC) → `SQLiteMemoryStore` today.
 
-Tables: `messages` (role, content, session, ts), `facts` (explicitly saved),
-`preferences` (key/value), `tags`. FTS5 index for `search()`.
+Tables: `messages` (role, content, session, ts), `facts` (explicitly saved,
+with tags), and `preferences` (key/value). FTS5 indexes message content.
 
 - **Short-term**: last N turns fetched for prompt context (`recent_context()`).
 - **Long-term**: explicit facts/preferences only — nothing is auto-promoted.
-- **Retention**: `memory.retention_days`; `purge()` and `delete_conversation()`.
+- **Retention**: `memory.retention_days`; `purge_older_than()` and
+  `delete_conversation()`.
 - Retrieval is a plain function returning text blocks; the LLM module never touches
   the database — the orchestrator injects retrieved context into the prompt.
 
@@ -274,7 +298,8 @@ Sections: `server`, `llm`, `memory`, `tools`, `voice`, `vision`, `ui`, `logging`
 - Fields: `ts, level, logger, msg, module, correlation_id, extra`.
 - Correlation id per user request (`chat.submit` id) propagated through the whole flow
   so one utterance can be traced end to end.
-- `system.log` events mirror WARNING+ to the frontend HUD in dev mode.
+- `log` events mirror WARNING+ records to the frontend HUD when
+  `ui.mirror_to_client_logging` is enabled.
 - Never log secrets or raw audio.
 
 ---

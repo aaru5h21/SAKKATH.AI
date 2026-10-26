@@ -5,8 +5,8 @@
 
 Confirmation: the executor publishes ``tool.pending`` and waits for a
 ``tool.confirmed`` event (published by the WebSocket server when the user clicks
-approve/deny in the UI, or by the CLI prompt). If nobody answers within the
-window the call is **denied** (fail-closed).
+approve/deny in the UI). If nobody answers within the window the call is
+**denied** (fail-closed), and only the initiating client may answer.
 """
 
 from __future__ import annotations

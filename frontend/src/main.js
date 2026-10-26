@@ -120,7 +120,7 @@ bus.subscribe('tool.pending', (_t, d) => {
 });
 
 bus.subscribe('tool.status', (_t, d) => {
-  if (!d) return;
+  if (!d || d.initiated_by === 'system') return;
   state.setToolStatus(d.call_id || d.callId || '—', d);
   if (d.status === 'ok' || d.status === 'failed' || d.status === 'denied') {
     if (d.call_id && d.call_id === state.pendingConfirm?.call_id) {

@@ -81,18 +81,23 @@ pip install -r requirements.txt
 copy .env.example .env        # Windows  (cp on macOS/Linux)
 #   then edit .env and set HACKCLUB_API_KEY (or point llm.base_url at another provider)
 
-# 3. Run
+# 3. Install the frontend dependency (served from frontend/node_modules)
+cd ../frontend
+npm install
+cd ../backend
+
+# 4. Run
 python -m jarvis
 ```
 
 Then open **http://127.0.0.1:8765/** in your browser. The backend serves the frontend
-and the WebSocket endpoint (`/ws`) on the same port.
+and the WebSocket endpoint (`/ws`) on the same port. Three.js is installed by npm and
+served from `frontend/node_modules`; re-run `npm install` after dependency changes.
 
-Frontend dependencies (Three.js) are vendored by npm for tests/development only:
+Frontend tests use the same local install:
 
 ```bash
 cd frontend
-npm install
 npm test          # node --test
 ```
 
@@ -125,6 +130,12 @@ never be committed). Common settings:
 | `JARVIS_API_TOKEN` | Required when binding to a non-loopback host |
 | `BRAVE_SEARCH_API_KEY` | Optional — only if `tools.search_provider` is `brave` |
 | `JARVIS_SERVER__PORT` | e.g. override the port (double underscore = nested key) |
+
+Browser WebSockets are same-origin by default. Add extra origins with
+`security.allowed_origins` in `config/jarvis.yaml`, for example
+`["https://hud.example"]`. Remote `shutdown` commands stay disabled unless
+`security.allow_remote_shutdown: true`; local Ctrl+C always works. Unauthenticated
+sockets are closed after `server.auth_timeout_s` seconds.
 
 CLI flags:
 
@@ -166,10 +177,15 @@ default.
 1. No `eval`/`exec`/generated code — a fixed tool set with validated arguments only.
 2. Secrets live in the environment and are redacted from logs and `--print-config`.
 3. Loopback binding by default; a non-local host requires `JARVIS_API_TOKEN`.
-4. Confirmation required for `DANGEROUS` tools; confirmations fail closed on timeout.
+   Browser origins are same-origin by default with an optional allowlist, and
+   unauthenticated sockets are closed after the auth timeout.
+4. Confirmation is required for `DANGEROUS` tools and for `SYSTEM` tools at or above
+   the configured risk threshold; confirmations are bound to the requesting client
+   and fail closed on timeout.
 5. URL schemes restricted to `http`/`https`; optional domain blocklist.
 6. File-adjacent tools are confined to a configured workspace root.
 7. Memory policy filters secrets before persistence; internals never leak to the client.
+8. Remote shutdown is disabled unless explicitly enabled in configuration.
 
 ## License
 
