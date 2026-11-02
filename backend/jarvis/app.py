@@ -157,6 +157,16 @@ class JarvisApp:
             "port": startup["port"],
         })
         await self.bus.publish(Topics.SYSTEM_STARTUP, startup, source="app")
+        try:
+            import asyncio
+            await asyncio.sleep(1.5)
+            await self.bus.publish(Topics.ASSISTANT_TRANSCRIPT, {
+                "role": "assistant",
+                "text": "J.A.R.V.I.S. online. All systems nominal. How may I be of service, Sir?",
+                "final": True,
+            }, source="app")
+        except Exception:
+            pass
         log.info("JARVIS ready", extra={
             "port": self.settings.server.port,
             "tools": len(self.registry),

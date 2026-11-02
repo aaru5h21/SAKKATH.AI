@@ -43,13 +43,13 @@ function toast(text, kind = 'info', ttl = 4200) {
 }
 
 const STATE_PHRASE = {
-  IDLE: 'Standing by.',
-  LISTENING: 'Listening.',
-  THINKING: 'Processing.',
-  SPEAKING: 'Speaking.',
-  EXECUTING: 'Executing.',
-  ERROR: 'Fault detected.',
-  OFF: 'Standing by.',
+  IDLE: 'All systems online. Awaiting orders, Sir.',
+  LISTENING: 'Awaiting input, Sir.',
+  THINKING: 'Running diagnostics...',
+  SPEAKING: 'Communicating...',
+  EXECUTING: 'Executing directive...',
+  ERROR: 'Error detected.',
+  OFF: 'Standby.',
 };
 
 let _replyText = '';
@@ -76,13 +76,13 @@ function renderState() {
   const name = state.assistantState || 'IDLE';
   const el = $('coreState');
   const color = STATE_COLORS[name] || '#4de3ff';
-  el.textContent = name;
+  el.textContent = name === 'IDLE' ? 'STANDBY' : name;
   el.style.color = color;
   el.style.textShadow = `0 0 24px ${hexToRgba(color, 0.55)}, 0 0 60px rgba(0,0,0,.6)`;
   // Don't clobber a just-shown reply: state changes (e.g. THINKING→IDLE right
   // after a turn) must not overwrite the answer until its display window ends.
   if (Date.now() >= _replyUntil) {
-    $('coreLine').textContent = STATE_PHRASE[name] || 'Standing by.';
+    $('coreLine').textContent = STATE_PHRASE[name] || 'All systems online. Awaiting orders, Sir.';
     $('coreLine').style.color = '';
   }
   scene.core.setState(name);
@@ -357,7 +357,7 @@ function boot() {
       }, 20000);
       if (info?.ok) state.systemInfo = info.data;
     } catch (_err) { /* telemetry is best-effort */ }
-    toast('JARVIS online', 'ok');
+    toast('J.A.R.V.I.S. online', 'ok');
   }).catch((err) => {
     toast(`connection failed · ${err.message}`, 'error', 8000);
   });
