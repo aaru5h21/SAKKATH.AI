@@ -61,6 +61,7 @@ class VoicePipeline:
 
         self._task: asyncio.Task[None] | None = None
         self._stt_task: asyncio.Task[None] | None = None
+        self._speak_lock = asyncio.Lock()
         self._running = False
         self._utterance: list[np.ndarray] = []
         self._utterance_ms = 0.0
@@ -347,6 +348,12 @@ class VoicePipeline:
 
     # ------------------------------------------------------------- TTS step
     async def _on_speak(self, event: Event) -> None:
+        # A barge-in request can be answered while the previous reply is still
+        # synthesising; serialise so two writers never share the output stream.
+        async with self._speak_lock:
+            await self._speak(event)
+
+    async def _speak(self, event: Event) -> None:
         text = str(event.data.get("text", "")).strip()
         if not text:
             await self._set_state(AssistantState.IDLE)
@@ -356,6 +363,9 @@ class VoicePipeline:
             await self._set_state(AssistantState.IDLE)
             return
 
+        # SPEAKING before synthesis so a user talking over the (slow) model
+        # counts as barge-in instead of being ignored.
+        await self._set_state(AssistantState.SPEAKING)
         try:
             samples, rate = await self.tts.synthesize(text)
         except NotConfiguredError as exc:
@@ -371,7 +381,10 @@ class VoicePipeline:
             await self._set_state(AssistantState.IDLE)
             return
 
-        await self._set_state(AssistantState.SPEAKING)
+        if self.state != AssistantState.SPEAKING:
+            log.info("speech cancelled while synthesising")
+            return
+
         try:
             await self.player.open(rate)
         except VoiceError as exc:
@@ -380,6 +393,12 @@ class VoicePipeline:
                                    source="voice")
             await self.player.close()
             await self._set_state(AssistantState.IDLE)
+            return
+        if self.state != AssistantState.SPEAKING:
+            # Barge-in landed while the output stream was opening (open()
+            # clears the cancel flag), so stop before writing a single frame.
+            log.info("speech cancelled before playback")
+            await self.player.close()
             return
 
         try:

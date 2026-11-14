@@ -17,6 +17,7 @@ from jarvis.transport.server import (
     WSServer,
     _cmd_audio_subscribe,
     _cmd_shutdown,
+    _cmd_tool_invoke,
 )
 
 
@@ -126,6 +127,23 @@ def test_snapshot_includes_runtime_and_tools(settings, bus):
     assert snap["assistant_state"] == "THINKING"
     assert snap["voice"] == {"available": True}
     assert snap["tools"] == [{"name": "read"}]
+
+
+async def test_tool_invoke_rejects_non_object_args(settings, bus):
+    server = WSServer(settings, bus)
+    server.tool_executor = SimpleNamespace()  # type: ignore[attr-defined]
+    client = SimpleNamespace(id="c1")
+
+    for bad in ([], 0, "", 1.5, ["a"]):
+        with pytest.raises(ProtocolError):
+            await _cmd_tool_invoke(
+                server, client, protocol.command("tool.invoke", {"name": "x", "args": bad}))
+
+    # omitted / null args are allowed (means "no arguments")
+    with pytest.raises(Exception) as excinfo:
+        await _cmd_tool_invoke(
+            server, client, protocol.command("tool.invoke", {"name": "x", "args": None}))
+    assert not isinstance(excinfo.value, ProtocolError)
 
 
 async def test_auth_timeout_task_is_cancelled_on_stop(settings, bus):

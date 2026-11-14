@@ -137,13 +137,18 @@ class SQLiteMemoryStore(MemoryStore):
 
     async def search_messages(self, query: str, limit: int = 8) -> list[SearchResult]:
         def _run() -> list[SearchResult]:
+            fts = _fts_query(query)
+            if not fts:
+                # Nothing searchable (e.g. punctuation only): an empty MATCH
+                # would error and the LIKE "%%" fallback would return everything.
+                return []
             if self._fts:
                 try:
                     rows = self.conn.execute(
                         "SELECT m.id, m.ts, m.session_id, m.content, bm25(messages_fts) AS score "
                         "FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid "
                         "WHERE messages_fts MATCH ? ORDER BY score LIMIT ?",
-                        (_fts_query(query), limit),
+                        (fts, limit),
                     ).fetchall()
                     return [SearchResult("message", r["content"], r["ts"], float(r["score"]),
                                          r["id"], r["session_id"]) for r in rows]
@@ -201,6 +206,8 @@ class SQLiteMemoryStore(MemoryStore):
 
     async def search_facts(self, query: str, limit: int = 8) -> list[SearchResult]:
         def _run() -> list[SearchResult]:
+            if not _fts_query(query):
+                return []
             rows = self.conn.execute(
                 "SELECT id, ts, content FROM facts WHERE content LIKE ? "
                 "ORDER BY ts DESC LIMIT ?", (f"%{query}%", limit)).fetchall()
@@ -261,9 +268,9 @@ def _row_to_message(row: sqlite3.Row) -> Message:
 
 
 def _fts_query(query: str) -> str:
-    """Turn free text into a safe FTS5 prefix query."""
+    """Turn free text into a safe FTS5 prefix query (``""`` when unsearchable)."""
     tokens = ["".join(ch for ch in tok if ch.isalnum()) for tok in query.split()]
     tokens = [t for t in tokens if t]
     if not tokens:
-        return '""'
+        return ""
     return " ".join(f'"{t}"*' for t in tokens)

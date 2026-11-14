@@ -16,6 +16,23 @@ from jarvis.tools.builtin._util import resolve_executable
 from jarvis.tools.registry import ToolRegistry
 from jarvis.tools.types import PermissionLevel, ToolContext, ToolResult, ToolSpec
 
+# Keep child-process waiters alive until they finish (a bare task created in a
+# handler would be garbage-collected, leaking zombie processes).
+_REAPERS: set[asyncio.Task[None]] = set()
+
+
+async def _reap(process: asyncio.subprocess.Process) -> None:
+    try:
+        await process.wait()
+    except Exception:  # noqa: BLE001 - the app may exit however it likes
+        pass
+
+
+def _track(process: asyncio.subprocess.Process) -> None:
+    task = asyncio.create_task(_reap(process))
+    _REAPERS.add(task)
+    task.add_done_callback(_REAPERS.discard)
+
 
 async def _open_application(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     name = str(args["name"]).strip().lower()
@@ -45,6 +62,8 @@ async def _open_application(args: dict[str, Any], ctx: ToolContext) -> ToolResul
         )
     except OSError as exc:
         raise ToolExecutionError(f"failed to launch '{name}': {exc}") from exc
+
+    _track(process)
 
     return ToolResult.success({
         "application": name,

@@ -41,9 +41,9 @@ export class WSClient {
     this.authed = false;
     this._retries = 0;
     this._closed = false;
-    this._ready = null;
-    this._readyResolve = null;
-    this._readyReject = null;
+    // Reject anyone still awaiting the previous endpoint's readiness instead
+    // of silently dropping the promise (which left them hanging forever).
+    this._settleReady(new Error('endpoint changed'));
     if (this.ws) {
       this.ws.onclose = null;   // suppress auto-reconnect of old socket
       try { this.ws.close(); } catch (_err) { /* already closed */ }
@@ -54,16 +54,16 @@ export class WSClient {
 
   connect() {
     this._closed = false;
+    // A pending "ready" promise already tracks the in-flight connection.
+    if (this._ready) return this._ready;
     if (this.connected) return Promise.resolve(this);
     // One shared "ready" promise: it settles on the first successful
     // (re)connect, so callers awaiting connect() still unblock after the
     // initial attempt failed and a later retry succeeded.
-    if (!this._ready) {
-      this._ready = new Promise((resolve, reject) => {
-        this._readyResolve = resolve;
-        this._readyReject = reject;
-      });
-    }
+    this._ready = new Promise((resolve, reject) => {
+      this._readyResolve = resolve;
+      this._readyReject = reject;
+    });
     this._open();
     return this._ready;
   }
@@ -80,6 +80,17 @@ export class WSClient {
 
   _open() {
     if (this.ws && this.ws.readyState <= WebSocket.OPEN) return; // already live
+    if (this.ws) {
+      // Detach the dying socket: its late close event must not tear down the
+      // replacement connection or trigger a duplicate reconnect.
+      const stale = this.ws;
+      stale.onopen = null;
+      stale.onmessage = null;
+      stale.onerror = null;
+      stale.onclose = null;
+      try { stale.close(); } catch (_err) { /* already closed */ }
+      this.ws = null;
+    }
     let ws;
     try {
       ws = new WebSocket(this.url);

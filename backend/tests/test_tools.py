@@ -173,6 +173,27 @@ async def test_confirmation_denied_and_timeout(bus, settings):
     ex.close()
 
 
+async def test_explicit_confirmation_flag_overrides_risk(bus, settings):
+    settings.tools.confirmation_timeout_s = 0.05
+    reg = ToolRegistry()
+    reg.register(_spec("explicit_no", handler=_ok,
+                       permission=PermissionLevel.SYSTEM, risk=60, confirm=False))
+    reg.register(_spec("derived_yes", handler=_ok,
+                       permission=PermissionLevel.SYSTEM, risk=60, confirm=None))
+    reg.register(_spec("derived_no", handler=_ok,
+                       permission=PermissionLevel.SYSTEM, risk=10, confirm=None))
+    ex = ToolExecutor(reg, bus, settings)
+
+    # Explicit False wins even above the risk threshold.
+    assert (await ex.execute("explicit_no", {}, initiated_by=ACTOR_USER)).ok
+
+    # None derives from permission/risk: high risk prompts, low risk does not.
+    derived = await ex.execute("derived_yes", {}, initiated_by=ACTOR_USER)
+    assert not derived.ok and "not confirmed" in derived.error
+    assert (await ex.execute("derived_no", {}, initiated_by=ACTOR_USER)).ok
+    ex.close()
+
+
 async def test_tool_timeout_is_reported(bus, settings):
     async def slow(args, ctx):
         await asyncio.sleep(1.0)
@@ -198,3 +219,68 @@ async def test_builtin_system_info_runs_read_only(bus, settings):
     assert result.ok
     assert "hostname" in result.data and "system" in result.data
     ex.close()
+
+
+def test_open_website_validates_scheme_and_blocklist():
+    from jarvis.errors import ToolExecutionError
+    from jarvis.tools.builtin.open_website import validate_url
+
+    allowed = ["http", "https"]
+    blocked = ["evil.com"]
+
+    assert validate_url("https://example.com/a", allowed, blocked) == "https://example.com/a"
+    # scheme comparison is case-insensitive regardless of config casing
+    assert validate_url("HTTPS://example.com", allowed, blocked)
+    assert validate_url("https://example.com", ["HTTP", "HTTPS"], blocked)
+
+    with pytest.raises(ToolExecutionError):
+        validate_url("javascript:alert(1)", allowed, blocked)
+    with pytest.raises(ToolExecutionError):
+        validate_url("https://evil.com", allowed, blocked)
+    with pytest.raises(ToolExecutionError):
+        validate_url("https://sub.evil.com", allowed, blocked)
+    # a trailing root dot must not bypass the blocklist
+    with pytest.raises(ToolExecutionError):
+        validate_url("https://evil.com./x", allowed, blocked)
+    with pytest.raises(ToolExecutionError):
+        validate_url("https://sub.evil.com.", allowed, blocked)
+
+
+def test_disk_root_targets_system_drive(monkeypatch):
+    import os
+
+    from jarvis.tools.builtin import system_info
+
+    if os.name == "nt":
+        monkeypatch.setenv("SystemDrive", "C:")
+        assert system_info._disk_root() == "C:\\"
+    else:
+        assert system_info._disk_root() == "/"
+
+
+async def test_open_application_reaps_the_child(monkeypatch, settings):
+    from jarvis.tools.builtin import open_application as mod
+    from jarvis.tools.types import ToolContext
+
+    waited = asyncio.Event()
+
+    class _Proc:
+        pid = 4242
+
+        async def wait(self):
+            waited.set()
+            return 0
+
+    async def _fake_exec(*argv, **kwargs):
+        return _Proc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _fake_exec)
+    monkeypatch.setattr(mod, "resolve_executable", lambda _name: "fake-exe")
+    settings.tools.applications = {"fake": ["fake-exe"]}
+
+    ctx = ToolContext(correlation_id="c", initiated_by=ACTOR_SYSTEM,
+                      settings=settings, call_id="call")
+    result = await mod._open_application({"name": "fake"}, ctx)
+
+    assert result.ok and result.data["pid"] == 4242
+    await asyncio.wait_for(waited.wait(), timeout=1.0)

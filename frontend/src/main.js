@@ -114,6 +114,10 @@ bus.subscribe('assistant.transcript', (_t, d) => {
 });
 
 bus.subscribe('tool.pending', (_t, d) => {
+  // The broker only accepts the owner's decision — don't show the card on
+  // other clients (their approval would be silently ignored).
+  const own = ws.hello?.client_id;
+  if (d?.client_id && own && d.client_id !== own) return;
   state.setPendingConfirm(d);
   showConfirm(d);
   if (d) toast(`confirmation required · ${d.tool || ''}`, 'info');
@@ -208,19 +212,27 @@ bus.subscribe('transport.latency', (_t, d) => {
   if (d?.ms != null) state.latencyMs = d.ms;
 });
 
+function availability(v) {
+  if (v == null) return null;
+  if (typeof v === 'boolean') return v;
+  return v.available ?? null;
+}
+
 function applySnapshot(d) {
   if (!d) return;
   if (d.assistant_state) state.setAssistantState(d.assistant_state);
   if (Array.isArray(d.tools)) state.tools = d.tools;
-  if (d.voice?.available != null) {
-    state.voiceAvailable = !!d.voice.available;
+  const voiceAvailable = availability(d.voice);
+  if (voiceAvailable != null) {
+    state.voiceAvailable = voiceAvailable;
     const btn = $('btnVoice');
     btn.classList.toggle('on', state.voiceAvailable);
     btn.classList.toggle('none', !state.voiceAvailable);
     btn.textContent = state.voiceAvailable ? 'MIC ON' : 'MIC OFF';
   }
-  if (d.vision?.available != null) {
-    state.cameraAvailable = !!d.vision.available;
+  const visionAvailable = availability(d.vision);
+  if (visionAvailable != null) {
+    state.cameraAvailable = visionAvailable;
     const btn = $('btnCam');
     btn.classList.toggle('on', state.cameraAvailable);
     btn.classList.toggle('none', !state.cameraAvailable);
@@ -241,7 +253,10 @@ bus.subscribe('hello', (_t) => {
 
 bus.subscribe('system.error', (_t, d) => toast(d?.message || 'system error', 'error', 6000));
 
-bus.subscribe('chat.response', (_t, d) => { if (d?.text ?? d?.reply) showReply(d.text ?? d.reply); });
+bus.subscribe('chat.response', (_t, d) => {
+  const text = d?.text || d?.reply;
+  if (text) showReply(text);
+});
 
 bus.subscribe('ui.toast', (_t, d) => { if (d?.text) toast(d.text, d.kind || 'info'); });
 
@@ -256,8 +271,7 @@ function submitChat() {
   ws.send('chat.submit', { text });
 }
 
-$('btnSend').addEventListener('click', submitChat);
-$('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitChat(); });
+$('chatBar').addEventListener('submit', (e) => { e.preventDefault(); submitChat(); });
 
 $('btnVoice').addEventListener('click', async () => {
   const btn = $('btnVoice');

@@ -52,8 +52,6 @@ BROADCAST_TOPICS: tuple[str, ...] = (
     Topics.CLIENT_LOG,
 )
 
-_INDEX_CACHE: dict[str, tuple[float, bytes]] = {}
-
 _CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -153,7 +151,8 @@ class WSServer:
         log.info("websocket server stopped")
 
     # ----------------------------------------------------------- http (static)
-    def _process_request(self, connection: ServerConnection, request: Request) -> Response | None:
+    async def _process_request(self, connection: ServerConnection,
+                               request: Request) -> Response | None:
         parsed = urllib.parse.urlparse(request.path)
         if parsed.path == "/ws":
             if not self._origin_allowed(request):
@@ -172,7 +171,7 @@ class WSServer:
         path = parsed.path
         if path in {"/", "/index.html"}:
             path = "/index.html"
-        return self._serve_static(path)
+        return await self._serve_static(path)
 
     def _origin_allowed(self, request: Request) -> bool:
         """Reject cross-site browser WebSockets; allow same-origin and non-browser clients."""
@@ -188,7 +187,7 @@ class WSServer:
         parsed = urllib.parse.urlsplit(origin)
         return parsed.scheme in {"http", "https"} and parsed.netloc.lower() == host
 
-    def _serve_static(self, url_path: str) -> Response:
+    async def _serve_static(self, url_path: str) -> Response:
         root = self._frontend_root
         candidate = (root / url_path.lstrip("/")).resolve()
         try:
@@ -204,7 +203,7 @@ class WSServer:
         ctype = _CONTENT_TYPES.get(candidate.suffix) \
             or mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
         try:
-            body = candidate.read_bytes()
+            body = await asyncio.to_thread(candidate.read_bytes)
         except OSError:
             return _response(500, "Internal Server Error", "read error")
         headers = Headers()
@@ -451,7 +450,9 @@ async def _cmd_tool_invoke(server: WSServer, client: Client, message: Message) -
     if executor is None:
         raise ProtocolError("tool executor not available")
     name = str(message.data.get("name", ""))
-    args = message.data.get("args") or {}
+    args = message.data.get("args")
+    if args is None:
+        args = {}
     if not isinstance(args, dict):
         raise ProtocolError("args must be an object")
     from jarvis.tools.executor import ACTOR_SYSTEM

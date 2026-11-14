@@ -24,7 +24,7 @@ import time
 from typing import Any
 
 from jarvis.config import Settings
-from jarvis.errors import LLMUnavailableError, NotConfiguredError
+from jarvis.errors import LLMError, LLMUnavailableError, NotConfiguredError
 from jarvis.events.bus import EventBus
 from jarvis.events.types import AssistantState, Event, Topics
 from jarvis.llm.base import ChatMessage, LLMProvider, LLMResponse, ToolCall
@@ -126,6 +126,11 @@ class Orchestrator:
             log.warning("LLM unavailable", extra={"correlation_id": cid,
                                                   "reason": exc.message})
             reply = f"I can't reach the language model right now ({exc.message})."
+            await self._set_state(AssistantState.ERROR)
+        except LLMError as exc:
+            log.warning("LLM error", extra={"correlation_id": cid,
+                                            "reason": exc.message})
+            reply = f"The language model rejected the request ({exc.message})."
             await self._set_state(AssistantState.ERROR)
         except Exception as exc:  # noqa: BLE001
             log.error("request failed", extra={"correlation_id": cid}, exc_info=True)

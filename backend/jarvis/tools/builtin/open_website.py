@@ -16,22 +16,28 @@ from jarvis.tools.registry import ToolRegistry
 from jarvis.tools.types import PermissionLevel, ToolContext, ToolResult, ToolSpec
 
 
+def _canonical_host(host: str) -> str:
+    """Lowercase and strip the FQDN root dot (``example.com.`` == ``example.com``)."""
+    return host.strip().rstrip(".").lower()
+
+
 def validate_url(url: str, allowed_schemes: list[str], blocked_domains: list[str]) -> str:
     url = url.strip()
     if not url:
         raise ToolExecutionError("url is empty")
     parsed = urlparse(url)
-    if parsed.scheme.lower() not in allowed_schemes:
+    allowed = {str(s).strip().lower() for s in allowed_schemes}
+    if parsed.scheme.lower() not in allowed:
         raise ToolExecutionError(
             f"scheme '{parsed.scheme or '<none>'}' is not allowed "
             f"(allowed: {', '.join(allowed_schemes)})"
         )
-    host = (parsed.hostname or "").lower()
+    host = _canonical_host(parsed.hostname or "")
     if not host:
         raise ToolExecutionError("url has no host")
     for blocked in blocked_domains:
-        blocked = blocked.lower()
-        if host == blocked or host.endswith("." + blocked):
+        blocked = _canonical_host(str(blocked))
+        if blocked and (host == blocked or host.endswith("." + blocked)):
             raise ToolExecutionError(f"domain '{host}' is blocked by policy")
     return url
 

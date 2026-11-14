@@ -133,7 +133,7 @@ class OpenAICompatProvider(LLMProvider):
                 arguments = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
                 if not isinstance(arguments, dict):
                     arguments = {"_": arguments}
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, TypeError, ValueError):
                 arguments = {}
                 log.warning("tool call had invalid JSON arguments",
                             extra={"tool": function.get("name")})

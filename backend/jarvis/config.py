@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError
 
 from jarvis.errors import ConfigError
 
@@ -187,11 +187,6 @@ class Settings(BaseModel):
     vision: VisionConfig = Field(default_factory=VisionConfig)
     ui: UIConfig = Field(default_factory=UIConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
-
-    @field_validator("server", mode="after")
-    @classmethod
-    def _check_public_binding(cls, server: ServerConfig) -> ServerConfig:
-        return server
 
 
 # --------------------------------------------------------------------------- #

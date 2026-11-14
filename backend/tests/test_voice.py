@@ -140,6 +140,70 @@ async def test_speak_does_not_duplicate_assistant_transcript(settings, bus):
     await pipeline.stop()
 
 
+async def test_concurrent_speech_is_serialised(settings, bus):
+    order: list[str] = []
+
+    class _SlowTTS:
+        name = "slow-tts"
+
+        async def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+            order.append(f"synth-start:{text}")
+            await asyncio.sleep(0.02)
+            order.append(f"synth-end:{text}")
+            return np.zeros(160, dtype=np.float32), 16000
+
+        async def close(self) -> None:
+            pass
+
+    class _RecordingPlayer(_FakePlayer):
+        async def open(self, rate: int) -> None:
+            order.append("open")
+
+        async def write(self, block: np.ndarray) -> bool:
+            order.append("write")
+            return True
+
+        async def close(self) -> None:
+            order.append("close")
+
+    pipeline = VoicePipeline(settings, bus)
+    pipeline.available = True
+    pipeline.tts = _SlowTTS()
+    pipeline.player = _RecordingPlayer()
+
+    await asyncio.gather(
+        pipeline._on_speak(Event(topic=Topics.VOICE_SPEAK, data={"text": "one"})),
+        pipeline._on_speak(Event(topic=Topics.VOICE_SPEAK, data={"text": "two"})),
+    )
+
+    # the second reply must not start synthesising before the first is closed
+    assert order.index("synth-start:two") > order.index("close")
+    assert pipeline.state == AssistantState.IDLE
+    await pipeline.stop()
+
+
+async def test_barge_in_during_tts_playback_falls_back_to_listening(settings, bus):
+    settings.voice.require_wake_word = True
+    settings.voice.barge_in = True
+    pipeline = VoicePipeline(settings, bus)
+    pipeline.available = True
+    pipeline.tts = _FakeTTS()
+    pipeline.player = _FakePlayer()
+    barge_ins: list[dict] = []
+    bus.subscribe(Topics.VOICE_BARGE_IN, lambda e: barge_ins.append(e.data))
+
+    pipeline.state = AssistantState.SPEAKING
+    update = type("U", (), {"started": True, "ended": False, "level": 0.5})()
+    pipeline.vad.process = lambda frame: update  # type: ignore[method-assign]
+
+    await pipeline._handle_frame(np.ones(480, dtype=np.float32), 30.0, 15000.0)
+
+    assert barge_ins
+    assert pipeline.state == AssistantState.LISTENING
+    assert pipeline._in_utterance is True
+    await pipeline.stop()
+
+
 async def test_playback_failure_returns_to_idle(settings, bus):
     pipeline = VoicePipeline(settings, bus)
     pipeline.available = True

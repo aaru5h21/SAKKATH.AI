@@ -49,6 +49,13 @@ async def test_search_messages(store):
     assert any("fox" in h.content for h in hits)
 
 
+async def test_unsearchable_query_returns_nothing(store):
+    await store.append_message(Message(role="user", content="the quick brown fox"))
+    assert await store.search_messages("!!!") == []
+    assert await store.search_messages("   ") == []
+    assert await store.search_facts("!!!") == []
+
+
 async def test_facts_and_preferences(store):
     fact = Fact(content="likes tea", tags=["pref"], id=uuid.uuid4().hex, ts=time.time())
     await store.add_fact(fact)

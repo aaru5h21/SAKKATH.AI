@@ -213,7 +213,10 @@ class ToolExecutor:
                 f"(got '{initiated_by}'), permission={spec.permission.label}")
 
     def _needs_confirmation(self, spec: ToolSpec) -> bool:
-        if spec.needs_confirmation_by_default:
+        # An explicit flag always wins (None means "derive from permission/risk").
+        if spec.requires_confirmation is not None:
+            return spec.requires_confirmation
+        if spec.permission >= PermissionLevel.DANGEROUS:
             return True
         if spec.permission >= PermissionLevel.SYSTEM:
             return spec.risk >= self.settings.security.auto_confirm_below_risk

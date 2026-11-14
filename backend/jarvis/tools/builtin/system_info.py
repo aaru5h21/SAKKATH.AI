@@ -7,14 +7,24 @@ reported and ``psutil_available`` is false — nothing is invented.
 from __future__ import annotations
 
 import asyncio
+import os
 import platform
 import shutil
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 from jarvis.tools.registry import ToolRegistry
 from jarvis.tools.types import PermissionLevel, ToolContext, ToolResult, ToolSpec
+
+
+def _disk_root() -> str:
+    """Anchor disk usage to the OS drive — ``"/"`` follows the cwd drive on Windows."""
+    if os.name == "nt":
+        drive = os.environ.get("SystemDrive") or Path.home().anchor
+        return drive.rstrip("\\/") + os.sep
+    return "/"
 
 
 async def _get_system_information(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
@@ -47,7 +57,7 @@ async def _get_system_information(args: dict[str, Any], ctx: ToolContext) -> Too
         data["memory"] = {"total_gb": round(vm.total / 1e9, 2),
                           "available_gb": round(vm.available / 1e9, 2),
                           "percent": vm.percent}
-        disk = shutil.disk_usage("/")
+        disk = shutil.disk_usage(_disk_root())
         data["disk"] = {"total_gb": round(disk.total / 1e9, 2),
                         "free_gb": round(disk.free / 1e9, 2),
                         "percent": round(100 * (disk.used / disk.total), 1)}

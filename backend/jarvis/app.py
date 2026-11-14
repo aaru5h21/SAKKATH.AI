@@ -142,7 +142,7 @@ class JarvisApp:
 
         self._started = True
         startup = {
-            "tools": self.registry.names(),
+            "tools": self.registry.summary(),
             "voice": self.voice.available,
             "vision": self.gestures.available,
             "llm": self.llm.describe(),
@@ -158,7 +158,6 @@ class JarvisApp:
         })
         await self.bus.publish(Topics.SYSTEM_STARTUP, startup, source="app")
         try:
-            import asyncio
             await asyncio.sleep(1.5)
             await self.bus.publish(Topics.ASSISTANT_TRANSCRIPT, {
                 "role": "assistant",
@@ -185,11 +184,12 @@ class JarvisApp:
                 pass
 
         for sig in (signal.SIGINT, signal.SIGTERM):
+            name = f"signal {sig.name}"
             try:
-                loop.add_signal_handler(sig, _handle, f"signal {sig.name}")
+                loop.add_signal_handler(sig, _handle, name)
             except (NotImplementedError, RuntimeError):  # pragma: no cover - Windows
                 try:
-                    signal.signal(sig, lambda _s, _f, _n="signal": _handle(_n))
+                    signal.signal(sig, lambda _s, _f, _n=name: _handle(_n))
                 except (ValueError, OSError):
                     pass
 

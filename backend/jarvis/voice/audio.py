@@ -82,7 +82,7 @@ class AudioAnalyser:
         self.sample_rate = sample_rate
         self.band_edges = band_edges
         self._history: deque[float] = deque(maxlen=40)   # ~1.3 s at 30 Hz
-        self._smooth_bands = np.zeros(len(band_edges) + 1, dtype=np.float32)
+        self._smooth_bands = np.zeros(len(band_edges), dtype=np.float32)
         self._smooth_rms = 0.0
 
     def analyse(self, samples: np.ndarray) -> dict[str, Any]:
@@ -97,12 +97,16 @@ class AudioAnalyser:
         spectrum = np.abs(np.fft.rfft(samples * np.hanning(len(samples))))
         freqs = np.fft.rfftfreq(len(samples), d=1.0 / self.sample_rate)
 
-        bands = np.zeros(len(self.band_edges) + 1, dtype=np.float32)
-        edges = [0, *self.band_edges, self.sample_rate // 2 + 1]
+        # 8 edges → 8 bands: the last band stays open-ended up to Nyquist.
+        bands = np.zeros(len(self.band_edges), dtype=np.float32)
+        edges = [0, *self.band_edges]
         for i in range(len(edges) - 1):
             mask = (freqs >= edges[i]) & (freqs < edges[i + 1])
             if mask.any():
                 bands[i] = float(spectrum[mask].mean())
+        top = freqs >= edges[-1]
+        if top.any():
+            bands[-1] = float(spectrum[top].mean())
         peak = float(bands.max()) or 1.0
         bands = np.clip(bands / peak, 0.0, 1.0)
         self._smooth_bands = 0.55 * self._smooth_bands + 0.45 * bands

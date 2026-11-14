@@ -48,6 +48,13 @@ def test_bands_are_normalized():
     assert out["beat"] >= 0.0
 
 
+def test_exactly_eight_bands_for_frontend_contract():
+    a = AudioAnalyser(SR)
+    assert len(a.analyse(np.zeros(SR // 10, dtype=np.float32))["bands"]) == 8
+    assert len(a._smooth_bands) == 8
+    assert len(a.analyse(_tone(440))["bands"]) == 8
+
+
 def test_beat_detected_on_burst():
     a = AudioAnalyser(SR)
     for _ in range(8):
