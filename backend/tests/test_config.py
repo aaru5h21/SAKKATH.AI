@@ -2,7 +2,7 @@
 
 import pytest
 
-from jarvis.config import (
+from sakkath.config import (
     ConfigError,
     _coerce,
     _drop_empties,
@@ -13,7 +13,7 @@ from jarvis.config import (
 
 
 def _write(tmp_path, text):
-    path = tmp_path / "jarvis.yaml"
+    path = tmp_path / "sakkath.yaml"
     path.write_text(text, encoding="utf-8")
     return str(path)
 
@@ -34,7 +34,7 @@ def test_defaults_when_no_file(tmp_path):
 
 def test_yaml_then_env_then_override_layering(tmp_path, monkeypatch):
     path = _write(tmp_path, "server:\n  port: 1111\n  host: 127.0.0.1\n")
-    monkeypatch.setenv("JARVIS_SERVER__PORT", "2222")
+    monkeypatch.setenv("SAKKATH_SERVER__PORT", "2222")
     cfg = load_settings(config_path=path, overrides={"server": {"port": 3333}})
     assert cfg.server.port == 3333              # override wins
     cfg2 = load_settings(config_path=path, overrides={})
@@ -53,17 +53,17 @@ def test_env_coercion_types(monkeypatch):
 def test_drop_empties_keeps_defaults(tmp_path):
     path = _write(tmp_path, 'memory:\n  path: ""\n')
     cfg = load_settings(config_path=path)
-    assert cfg.memory.path.endswith("jarvis.db")   # empty → default, not ""
+    assert cfg.memory.path.endswith("sakkath.db")   # empty → default, not ""
 
 
 def test_public_bind_requires_token(tmp_path, monkeypatch):
-    monkeypatch.delenv("JARVIS_API_TOKEN", raising=False)
+    monkeypatch.delenv("SAKKATH_API_TOKEN", raising=False)
     with pytest.raises(ConfigError):
         load_settings(overrides={"server": {"host": "0.0.0.0"}})
 
 
 def test_public_bind_allowed_with_token(monkeypatch):
-    monkeypatch.setenv("JARVIS_API_TOKEN", "secret")
+    monkeypatch.setenv("SAKKATH_API_TOKEN", "secret")
     cfg = load_settings(overrides={"server": {"host": "0.0.0.0"}})
     assert cfg.server.host == "0.0.0.0"
 

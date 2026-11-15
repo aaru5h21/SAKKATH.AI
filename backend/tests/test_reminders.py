@@ -7,8 +7,8 @@ from datetime import date, datetime, time as dt_time, timedelta
 
 import pytest
 
-from jarvis.reminders import ReminderManager, ReminderScheduler, ReminderStore
-from jarvis.reminders.model import (
+from sakkath.reminders import ReminderManager, ReminderScheduler, ReminderStore
+from sakkath.reminders.model import (
     REPEAT_DAILY,
     REPEAT_INTERVAL,
     REPEAT_NONE,
@@ -16,10 +16,10 @@ from jarvis.reminders.model import (
     STATUS_DONE,
     STATUS_PENDING,
 )
-from jarvis.reminders.parser import next_due_after, parse_when
-from jarvis.reminders.tools import register_reminder_tools
-from jarvis.tools.executor import ACTOR_USER, ToolExecutor
-from jarvis.tools.registry import ToolRegistry
+from sakkath.reminders.parser import next_due_after, parse_when
+from sakkath.reminders.tools import register_reminder_tools
+from sakkath.tools.executor import ACTOR_USER, ToolExecutor
+from sakkath.tools.registry import ToolRegistry
 
 TODAY = date.today()
 NOW = datetime.combine(TODAY, dt_time(10, 0))

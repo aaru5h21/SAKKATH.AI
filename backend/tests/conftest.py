@@ -1,4 +1,4 @@
-"""Shared fixtures. Ensures the ``jarvis`` package is importable when the
+"""Shared fixtures. Ensures the ``sakkath`` package is importable when the
 suite is run directly with ``pytest`` from the ``backend`` directory."""
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from jarvis.config import load_settings  # noqa: E402
-from jarvis.events.bus import EventBus  # noqa: E402
+from sakkath.config import load_settings  # noqa: E402
+from sakkath.events.bus import EventBus  # noqa: E402
 
 
 @pytest.fixture

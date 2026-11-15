@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-JARVIS_ROOT = Path(__file__).resolve().parent.parent / "jarvis"
+SAKKATH_ROOT = Path(__file__).resolve().parent.parent / "sakkath"
 
 RESERVED = {
     "name", "msg", "args", "levelname", "levelno", "pathname", "filename",
@@ -24,7 +24,7 @@ _KEY = re.compile(r'["\']([A-Za-z_][A-Za-z0-9_]*)["\']\s*:')
 
 
 def _iter_extra_keys():
-    for path in JARVIS_ROOT.rglob("*.py"):
+    for path in SAKKATH_ROOT.rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         for match in _EXTRA.finditer(text):
             for key in _KEY.findall(match.group(1)):
@@ -39,7 +39,7 @@ def test_no_reserved_keys_in_logging_extras():
 def test_reserved_collision_is_real():
     import logging
 
-    logger = logging.getLogger("jarvis.test.collision")
+    logger = logging.getLogger("sakkath.test.collision")
     logger.setLevel(logging.INFO)      # otherwise info() short-circuits at WARNING
     with pytest.raises(KeyError):
         logger.info("boom", extra={"args": 1})

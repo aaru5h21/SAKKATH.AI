@@ -6,15 +6,15 @@ import sys
 
 import pytest
 
-from jarvis.errors import ToolExecutionError
-from jarvis.system.paths import display_path, resolve_within, workspace_root
-from jarvis.system.shell import (
+from sakkath.errors import ToolExecutionError
+from sakkath.system.paths import display_path, resolve_within, workspace_root
+from sakkath.system.shell import (
     is_allowed,
     normalize_program,
     run_process,
     validate_argv,
 )
-from jarvis.tools.types import ToolContext
+from sakkath.tools.types import ToolContext
 
 
 def _ctx(root, settings=None):
@@ -72,9 +72,9 @@ def test_validate_argv_rejects_unsafe_inputs():
 
 async def test_run_process_executes_without_a_shell(tmp_path):
     result = await run_process(
-        sys.executable, ["-c", "print('hello from jarvis')"], cwd=str(tmp_path))
+        sys.executable, ["-c", "print('hello from sakkath')"], cwd=str(tmp_path))
     assert result["returncode"] == 0
-    assert "hello from jarvis" in result["stdout"]
+    assert "hello from sakkath" in result["stdout"]
     assert result["stderr"] == ""
 
 

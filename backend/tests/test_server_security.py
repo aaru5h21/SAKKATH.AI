@@ -10,10 +10,10 @@ import pytest
 from websockets.datastructures import Headers
 from websockets.http11 import Request
 
-from jarvis.errors import PermissionDeniedError, ProtocolError
-from jarvis.events.types import Topics
-from jarvis.transport import protocol
-from jarvis.transport.server import (
+from sakkath.errors import PermissionDeniedError, ProtocolError
+from sakkath.events.types import Topics
+from sakkath.transport import protocol
+from sakkath.transport.server import (
     Client,
     WSServer,
     _cmd_audio_subscribe,

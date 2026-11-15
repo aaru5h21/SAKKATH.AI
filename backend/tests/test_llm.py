@@ -11,10 +11,10 @@ import json
 import httpx
 import pytest
 
-from jarvis.errors import LLMError, LLMUnavailableError
-from jarvis.llm import openai_compat
-from jarvis.llm.base import ChatMessage
-from jarvis.llm.openai_compat import OpenAICompatProvider
+from sakkath.errors import LLMError, LLMUnavailableError
+from sakkath.llm import openai_compat
+from sakkath.llm.base import ChatMessage
+from sakkath.llm.openai_compat import OpenAICompatProvider
 
 
 async def _provider(settings, handler):

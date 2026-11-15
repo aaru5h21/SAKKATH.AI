@@ -1,6 +1,6 @@
 /**
  * WebSocket protocol helpers — must stay in sync with
- * backend/jarvis/transport/protocol.py
+ * backend/sakkath/transport/protocol.py
  */
 export const PROTOCOL_VERSION = 1;
 

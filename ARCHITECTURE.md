@@ -1,4 +1,4 @@
-# JARVIS — System Architecture
+# SAKKATH — System Architecture
 
 Python async backend + Three.js/WebGL frontend. Every subsystem is an isolated module
 that talks only through a typed **event bus** and a **WebSocket protocol**. Any module can
@@ -10,16 +10,16 @@ the others.
 ## 1. Folder structure
 
 ```
-Jarvis/
+Sakkath/
 ├── ARCHITECTURE.md                 # this document
 ├── README.md                       # how to run
 ├── backend/
 │   ├── requirements.txt
 │   ├── .env.example                # secrets template (never committed)
 │   ├── config/
-│   │   └── jarvis.yaml             # non-secret configuration
-│   ├── jarvis/
-│   │   ├── __main__.py             # python -m jarvis
+│   │   └── sakkath.yaml             # non-secret configuration
+│   ├── sakkath/
+│   │   ├── __main__.py             # python -m sakkath
 │   │   ├── app.py                  # composition root: builds & wires everything
 │   │   ├── config.py               # layered config (yaml < env < cli)
 │   │   ├── logging_setup.py        # structured JSON logs
@@ -171,7 +171,7 @@ The frontend also sends `type: "ping"` frames every five seconds; the server rep
 with `type: "pong"` carrying the same `id`, which drives the HUD latency readout.
 
 ### Auth
-`JARVIS_API_TOKEN` env var. If set, the first command must be `auth`. The same token
+`SAKKATH_API_TOKEN` env var. If set, the first command must be `auth`. The same token
 may be passed as `?token=` for browser convenience. Without a token configured the
 server permits only loopback bindings (`127.0.0.1`, `localhost`, `::1`). Unauthenticated
 sockets are closed after `server.auth_timeout_s`. Browser `Origin` headers must be
@@ -276,7 +276,7 @@ executables on `tools.command_allowlist`.
 
 1. **No shell/eval.** Fixed tool set with validated args only.
 2. **Secrets in env** (`.env`), never in yaml, never logged (config redacts keys).
-3. **Network binding**: localhost by default; non-loopback requires `JARVIS_API_TOKEN`.
+3. **Network binding**: localhost by default; non-loopback requires `SAKKATH_API_TOKEN`.
    Browser origins are same-origin plus `security.allowed_origins`; unauthenticated
    sockets are closed after `server.auth_timeout_s`; remote shutdown is off by default.
 4. **Confirmation**: `DANGEROUS` tools always need confirmation; `SYSTEM` tools need
@@ -313,8 +313,8 @@ with tags), and `preferences` (key/value). FTS5 indexes message content.
 
 ## 9. Configuration system
 
-Layered (later overrides earlier): built-in defaults → `config/jarvis.yaml` →
-environment variables (`JARVIS_*`, secrets like `OPENAI_API_KEY`) → CLI flags.
+Layered (later overrides earlier): built-in defaults → `config/sakkath.yaml` →
+environment variables (`SAKKATH_*`, secrets like `OPENAI_API_KEY`) → CLI flags.
 Validated by pydantic; startup fails fast on invalid config.
 
 Sections: `server`, `llm`, `memory`, `reminders`, `tools`, `voice`, `vision`,
@@ -327,7 +327,7 @@ command allow-list and read/write caps; `vision` adds `ocr_engine`,
 
 ## 10. Logging system
 
-- `logging_setup.configure()` → JSON lines to `logs/jarvis.jsonl` + colored console.
+- `logging_setup.configure()` → JSON lines to `logs/sakkath.jsonl` + colored console.
 - Fields: `ts, level, logger, msg, module, correlation_id, extra`.
 - Correlation id per user request (`chat.submit` id) propagated through the whole flow
   so one utterance can be traced end to end.

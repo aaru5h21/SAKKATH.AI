@@ -9,14 +9,14 @@ from __future__ import annotations
 
 import asyncio
 
-from jarvis.agent.orchestrator import Orchestrator
-from jarvis.errors import LLMUnavailableError
-from jarvis.events.types import Topics
-from jarvis.llm.base import LLMProvider, LLMResponse, ToolCall
-from jarvis.memory import MemoryManager, MemoryPolicy, SQLiteMemoryStore
-from jarvis.tools.executor import ToolExecutor
-from jarvis.tools.registry import ToolRegistry
-from jarvis.tools.types import PermissionLevel, ToolResult, ToolSpec
+from sakkath.agent.orchestrator import Orchestrator
+from sakkath.errors import LLMUnavailableError
+from sakkath.events.types import Topics
+from sakkath.llm.base import LLMProvider, LLMResponse, ToolCall
+from sakkath.memory import MemoryManager, MemoryPolicy, SQLiteMemoryStore
+from sakkath.tools.executor import ToolExecutor
+from sakkath.tools.registry import ToolRegistry
+from sakkath.tools.types import PermissionLevel, ToolResult, ToolSpec
 
 
 class ScriptedLLM(LLMProvider):
@@ -170,7 +170,7 @@ async def test_llm_failure_becomes_a_reply_and_error_state(settings, bus):
 
 
 async def test_llm_error_reply_is_user_visible(settings, bus):
-    from jarvis.errors import LLMError
+    from sakkath.errors import LLMError
 
     llm = ScriptedLLM([LLMError("credentials rejected — check the API key")])
     orch, _memory, executor = await _build(settings, bus, llm)

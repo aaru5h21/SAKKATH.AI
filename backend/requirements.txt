@@ -1,4 +1,4 @@
-# JARVIS backend — core
+# SAKKATH backend — core
 pydantic>=2.6
 PyYAML>=6.0
 websockets>=13.0

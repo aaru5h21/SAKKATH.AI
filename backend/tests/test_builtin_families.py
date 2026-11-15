@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from jarvis.tools.builtin import register_builtin_tools
-from jarvis.tools.registry import ToolRegistry
+from sakkath.tools.builtin import register_builtin_tools
+from sakkath.tools.registry import ToolRegistry
 
 _OPTIONAL_TOOLS = {
     "move_mouse",

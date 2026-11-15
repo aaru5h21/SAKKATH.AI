@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from jarvis.errors import JarvisError
-from jarvis.events.bus import EventBus, EventBusError
+from sakkath.errors import SakkathError
+from sakkath.events.bus import EventBus, EventBusError
 
 
 async def test_publish_subscribe_exact_and_wildcard(bus):

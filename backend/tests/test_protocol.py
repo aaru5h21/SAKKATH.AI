@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from jarvis.errors import ProtocolError
-from jarvis.events.bus import EventBus
-from jarvis.events.types import Topics
-from jarvis.transport import protocol
-from jarvis.transport.server import _cmd_tool_confirm
+from sakkath.errors import ProtocolError
+from sakkath.events.bus import EventBus
+from sakkath.events.types import Topics
+from sakkath.transport import protocol
+from sakkath.transport.server import _cmd_tool_confirm
 
 
 def test_command_roundtrip():
@@ -26,10 +26,10 @@ def test_command_roundtrip():
 
 
 def test_hello_frame_shape():
-    msg = protocol.hello({"server": "jarvis"})
+    msg = protocol.hello({"server": "sakkath"})
     decoded = protocol.decode(msg.to_json())
     assert decoded.type == "hello"
-    assert decoded.data["server"] == "jarvis"
+    assert decoded.data["server"] == "sakkath"
 
 
 def test_event_and_error_helpers():

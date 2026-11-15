@@ -1,4 +1,4 @@
-# JARVIS
+# SAKKATH
 
 A locally-run personal AI assistant with a holographic WebGL interface. Talk or type
 to it, and it reasons through an LLM, calls tools to act on your machine, speaks back,
@@ -59,13 +59,13 @@ without touching the rest. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full
 ## Project layout
 
 ```
-Jarvis/
+Sakkath/
 ├── ARCHITECTURE.md        # full system design
 ├── backend/
 │   ├── requirements.txt
 │   ├── .env.example       # secrets template (copy to .env — never commit)
-│   ├── config/jarvis.yaml # non-secret configuration
-│   ├── jarvis/            # the package (see ARCHITECTURE.md for the module map)
+│   ├── config/sakkath.yaml # non-secret configuration
+│   ├── sakkath/            # the package (see ARCHITECTURE.md for the module map)
 │   └── tests/             # pytest unit + integration tests
 └── frontend/
     ├── index.html
@@ -102,7 +102,7 @@ npm install
 cd ../backend
 
 # 4. Run
-python -m jarvis
+python -m sakkath
 ```
 
 Then open **http://127.0.0.1:8765/** in your browser. The backend serves the frontend
@@ -131,7 +131,7 @@ npm test          # node --test
 Configuration is layered, later sources winning:
 
 ```
-built-in defaults  →  backend/config/jarvis.yaml  →  JARVIS_* env vars  →  CLI flags
+built-in defaults  →  backend/config/sakkath.yaml  →  SAKKATH_* env vars  →  CLI flags
 ```
 
 Secrets are **only** read from the environment (`.env` is loaded automatically and must
@@ -141,13 +141,13 @@ never be committed). Common settings:
 |---|---|
 | `HACKCLUB_API_KEY` | LLM key (default provider is Hack Club AI, OpenAI-compatible) |
 | `API_KEY_NVIDIA` | Alternate LLM key - set `llm.base_url` + `llm.api_key_env` to match |
-| `OPENAI_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | Alternate LLM keys — set `llm.base_url` + `llm.api_key_env` in `config/jarvis.yaml` to match |
-| `JARVIS_API_TOKEN` | Required when binding to a non-loopback host |
+| `OPENAI_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | Alternate LLM keys — set `llm.base_url` + `llm.api_key_env` in `config/sakkath.yaml` to match |
+| `SAKKATH_API_TOKEN` | Required when binding to a non-loopback host |
 | `BRAVE_SEARCH_API_KEY` | Optional — only if `tools.search_provider` is `brave` |
-| `JARVIS_SERVER__PORT` | e.g. override the port (double underscore = nested key) |
+| `SAKKATH_SERVER__PORT` | e.g. override the port (double underscore = nested key) |
 
 Browser WebSockets are same-origin by default. Add extra origins with
-`security.allowed_origins` in `config/jarvis.yaml`, for example
+`security.allowed_origins` in `config/sakkath.yaml`, for example
 `["https://hud.example"]`. Remote `shutdown` commands stay disabled unless
 `security.allow_remote_shutdown: true`; local Ctrl+C always works. Unauthenticated
 sockets are closed after `server.auth_timeout_s` seconds.
@@ -155,15 +155,15 @@ sockets are closed after `server.auth_timeout_s` seconds.
 CLI flags:
 
 ```
-python -m jarvis --help
-python -m jarvis --port 9000 --log-level DEBUG
-python -m jarvis --no-voice --no-vision
-python -m jarvis --print-config     # resolved config, secrets redacted
-python -m jarvis --list-tools
+python -m sakkath --help
+python -m sakkath --port 9000 --log-level DEBUG
+python -m sakkath --no-voice --no-vision
+python -m sakkath --print-config     # resolved config, secrets redacted
+python -m sakkath --list-tools
 ```
 
 Reminder, tool-family, workspace and OCR settings live in
-`backend/config/jarvis.yaml`:
+`backend/config/sakkath.yaml`:
 
 ```yaml
 reminders:
@@ -187,7 +187,7 @@ vision:
   ocr_timeout_s: 20
 
 security:
-  workspace_root: ""        # empty -> <home>/JarvisWorkspace
+  workspace_root: ""        # empty -> <home>/SakkathWorkspace
 ```
 
 On Windows 10/11 the built-in OCR engine needs no extra packages. Install the
@@ -208,7 +208,7 @@ File, shell and screen families: `list_files`, `read_file`, `write_file`,
 `delete_file`, `make_directory`, `run_command`, `look_at_screen`,
 `find_text_on_screen`, `click_text_on_screen`.
 
-Each family can be disabled in `config/jarvis.yaml` with
+Each family can be disabled in `config/sakkath.yaml` with
 `tools.computer_control`, `tools.file_ops`, `tools.shell_commands` and
 `tools.screen_vision`. `run_command` additionally checks
 `tools.command_allowlist`; file tools are confined to `security.workspace_root`.
@@ -216,7 +216,7 @@ Each family can be disabled in `config/jarvis.yaml` with
 Reminders are exposed both to the LLM (`create_reminder`, `list_reminders`,
 `cancel_reminder`, `snooze_reminder`, `complete_reminder`) and to the HUD over
 WebSocket (`reminder.create`, `reminders.list`, ...). Adding a tool is still a
-single file in `backend/jarvis/tools/builtin/` plus a `register(registry)` call.
+single file in `backend/sakkath/tools/builtin/` plus a `register(registry)` call.
 
 ## Testing
 
@@ -237,7 +237,7 @@ default.
 
 1. No `eval`/`exec`/generated code — a fixed tool set with validated arguments only.
 2. Secrets live in the environment and are redacted from logs and `--print-config`.
-3. Loopback binding by default; a non-local host requires `JARVIS_API_TOKEN`.
+3. Loopback binding by default; a non-local host requires `SAKKATH_API_TOKEN`.
    Browser origins are same-origin by default with an optional allowlist, and
    unauthenticated sockets are closed after the auth timeout.
 4. Confirmation is required for `DANGEROUS` tools and for `SYSTEM` tools at or above

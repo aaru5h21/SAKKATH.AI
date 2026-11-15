@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from jarvis.voice.audio import AudioAnalyser, Microphone, RingBuffer
+from sakkath.voice.audio import AudioAnalyser, Microphone, RingBuffer
 
 SR = 16000
 

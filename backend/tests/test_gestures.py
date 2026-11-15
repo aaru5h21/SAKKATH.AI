@@ -2,21 +2,21 @@
 
 import pytest
 
-from jarvis.vision.gestures.classifier import (
+from sakkath.vision.gestures.classifier import (
     GESTURE_FIST,
     GESTURE_OPEN_PALM,
     GESTURE_PINCH,
     GESTURE_POINT,
     GestureClassifier,
 )
-from jarvis.vision.gestures.landmarks import (
+from sakkath.vision.gestures.landmarks import (
     build_pose,
     dist,
     extended_flags,
     palm_center,
     pinch_distance,
 )
-from jarvis.vision.gestures.smoothing import DebouncedEmitter, EMA, SwipeDetector
+from sakkath.vision.gestures.smoothing import DebouncedEmitter, EMA, SwipeDetector
 
 
 def _hand(ex):

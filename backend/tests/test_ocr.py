@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from jarvis.errors import NotConfiguredError
-from jarvis.tools.builtin.screen_vision import _scale_hits
-from jarvis.vision.ocr import OcrLine, OcrResult, OcrWord, recognize
+from sakkath.errors import NotConfiguredError
+from sakkath.tools.builtin.screen_vision import _scale_hits
+from sakkath.vision.ocr import OcrLine, OcrResult, OcrWord, recognize
 
 
 def test_word_and_line_centres_round_to_pixels():

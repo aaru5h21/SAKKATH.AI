@@ -2,7 +2,7 @@
  * main.js — bootstrap and glue.
  *
  * Wiring only: WS events → status/3D scene; UI actions → WS commands.
- * Layout follows the JARVIS // CORE spec: big state + status line + chat.
+ * Layout follows the SAKKATH // CORE spec: big state + status line + chat.
  */
 import { SceneManager } from './scene/SceneManager.js';
 import { AppState } from './core/state.js';
@@ -502,7 +502,7 @@ function boot() {
       if (info?.ok) state.systemInfo = info.data;
     } catch (_err) { /* telemetry is best-effort */ }
     await refreshReminders();
-    toast('J.A.R.V.I.S. online', 'ok');
+    toast('SAKKATH online', 'ok');
   }).catch((err) => {
     toast(`connection failed · ${err.message}`, 'error', 8000);
   });

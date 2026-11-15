@@ -4,16 +4,16 @@ import asyncio
 
 import pytest
 
-from jarvis.errors import ToolValidationError
-from jarvis.events.types import Topics
-from jarvis.tools.executor import (
+from sakkath.errors import ToolValidationError
+from sakkath.events.types import Topics
+from sakkath.tools.executor import (
     ACTOR_ASSISTANT,
     ACTOR_SYSTEM,
     ACTOR_USER,
     ToolExecutor,
 )
-from jarvis.tools.registry import ToolRegistry
-from jarvis.tools.types import (
+from sakkath.tools.registry import ToolRegistry
+from sakkath.tools.types import (
     PermissionLevel,
     ToolResult,
     ToolSpec,
@@ -210,7 +210,7 @@ async def test_tool_timeout_is_reported(bus, settings):
 
 
 async def test_builtin_system_info_runs_read_only(bus, settings):
-    from jarvis.tools.builtin import register_builtin_tools
+    from sakkath.tools.builtin import register_builtin_tools
 
     reg = ToolRegistry()
     register_builtin_tools(reg)
@@ -222,8 +222,8 @@ async def test_builtin_system_info_runs_read_only(bus, settings):
 
 
 def test_open_website_validates_scheme_and_blocklist():
-    from jarvis.errors import ToolExecutionError
-    from jarvis.tools.builtin.open_website import validate_url
+    from sakkath.errors import ToolExecutionError
+    from sakkath.tools.builtin.open_website import validate_url
 
     allowed = ["http", "https"]
     blocked = ["evil.com"]
@@ -249,7 +249,7 @@ def test_open_website_validates_scheme_and_blocklist():
 def test_disk_root_targets_system_drive(monkeypatch):
     import os
 
-    from jarvis.tools.builtin import system_info
+    from sakkath.tools.builtin import system_info
 
     if os.name == "nt":
         monkeypatch.setenv("SystemDrive", "C:")
@@ -259,8 +259,8 @@ def test_disk_root_targets_system_drive(monkeypatch):
 
 
 async def test_open_application_reaps_the_child(monkeypatch, settings):
-    from jarvis.tools.builtin import open_application as mod
-    from jarvis.tools.types import ToolContext
+    from sakkath.tools.builtin import open_application as mod
+    from sakkath.tools.types import ToolContext
 
     waited = asyncio.Event()
 

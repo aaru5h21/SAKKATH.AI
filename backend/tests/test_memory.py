@@ -6,9 +6,9 @@ import uuid
 
 import pytest
 
-from jarvis.memory.base import Fact, Message
-from jarvis.memory.policy import MemoryPolicy
-from jarvis.memory.sqlite_store import SQLiteMemoryStore
+from sakkath.memory.base import Fact, Message
+from sakkath.memory.policy import MemoryPolicy
+from sakkath.memory.sqlite_store import SQLiteMemoryStore
 
 
 @pytest.fixture

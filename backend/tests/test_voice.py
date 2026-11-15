@@ -7,11 +7,11 @@ import time
 
 import numpy as np
 
-from jarvis.errors import VoiceError
-from jarvis.events.types import AssistantState, Event, Topics
-from jarvis.voice.pipeline import VoicePipeline
-from jarvis.voice.stt import OpenAIWhisperSTT
-from jarvis.voice.tts import _pyttsx3_rate
+from sakkath.errors import VoiceError
+from sakkath.events.types import AssistantState, Event, Topics
+from sakkath.voice.pipeline import VoicePipeline
+from sakkath.voice.stt import OpenAIWhisperSTT
+from sakkath.voice.tts import _pyttsx3_rate
 
 
 class _FakeSTT:
@@ -115,7 +115,7 @@ async def test_stt_runs_in_background(settings, bus):
 async def test_bare_wake_word_arms_follow_up_window(settings, bus):
     settings.voice.require_wake_word = True
     pipeline = VoicePipeline(settings, bus)
-    pipeline.stt = _FakeSTT("Jarvis")
+    pipeline.stt = _FakeSTT("Sakkath")
     pipeline._utterance = [np.zeros(1600, dtype=np.float32)]
 
     await pipeline._finalize_utterance()
