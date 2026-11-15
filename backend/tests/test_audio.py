@@ -41,6 +41,19 @@ def test_high_tone_differs_from_low_tone():
     assert lo["bands"] != hi["bands"]
 
 
+def test_high_band_survives_tts_sample_rates():
+    # TTS streams arrive at 22.05 kHz (pyttsx3) or 24 kHz (edge-tts); a 6 kHz
+    # tone must stay in the open-ended top band instead of being overwritten
+    # by the frequencies above the fixed 10.24 kHz edge.
+    for sample_rate in (22050, 24000):
+        analyser = AudioAnalyser(sample_rate)
+        t = np.arange(int(sample_rate * 0.1)) / sample_rate
+        tone = (0.5 * np.sin(2 * np.pi * 6000 * t)).astype(np.float32)
+        out = analyser.analyse(tone)
+        assert out["bands"][-1] > 0.3, sample_rate
+        assert out["bands"][-1] == max(out["bands"]), sample_rate
+
+
 def test_bands_are_normalized():
     a = AudioAnalyser(SR)
     out = a.analyse(_tone(1000, amp=3.0))

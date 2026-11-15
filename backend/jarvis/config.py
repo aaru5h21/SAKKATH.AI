@@ -120,6 +120,32 @@ class ToolConfig(BaseModel):
     brave_api_key_env: str = "BRAVE_SEARCH_API_KEY"
     results_limit: int = 5
 
+    # --- computer control -------------------------------------------------
+    # Low-risk actions (move/click/type/keys/scroll/open) run without a prompt;
+    # destructive actions (write/delete/commands) always ask. Set to false to
+    # unregister the whole family.
+    computer_control: bool = True
+    file_ops: bool = True
+    shell_commands: bool = True
+    screen_vision: bool = True
+    # Executables run_command may launch (basename or full name, no shell).
+    command_allowlist: list[str] = Field(
+        default_factory=lambda: [
+            "python", "python3", "python.exe", "node", "node.exe", "npm",
+            "git", "where", "which", "ls", "dir", "echo", "ipconfig", "ping",
+        ]
+    )
+    max_read_bytes: int = 200_000
+    max_write_bytes: int = 1_000_000
+
+
+class RemindersConfig(BaseModel):
+    enabled: bool = True
+    path: str = str(BACKEND_ROOT / "data" / "reminders.db")
+    check_interval_s: float = 1.0
+    announce: bool = True
+    max_active: int = 500
+
 
 class VoiceConfig(BaseModel):
     enabled: bool = False
@@ -159,6 +185,11 @@ class VisionConfig(BaseModel):
     # Abort opening the camera if the driver hangs (some Windows backends block
     # forever when no device is present). 0 disables the timeout.
     camera_open_timeout_s: float = 20.0
+    # Screen OCR: "auto" tries Windows WinRT OCR, then pytesseract, then winocr.
+    ocr_engine: Literal["auto", "winrt", "winocr", "pytesseract", "none"] = "auto"
+    # BCP-47 tag for WinRT OCR; empty means the user profile languages.
+    ocr_language: str = ""
+    ocr_timeout_s: float = 20.0
 
 
 class UIConfig(BaseModel):
@@ -182,6 +213,7 @@ class Settings(BaseModel):
     security: SecurityConfig = Field(default_factory=SecurityConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     memory: MemoryConfig = Field(default_factory=MemoryConfig)
+    reminders: RemindersConfig = Field(default_factory=RemindersConfig)
     tools: ToolConfig = Field(default_factory=ToolConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     vision: VisionConfig = Field(default_factory=VisionConfig)

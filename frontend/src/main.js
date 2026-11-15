@@ -99,6 +99,135 @@ function showConfirm(payload) {
   card.classList.add('show');
 }
 
+// ═══════════════════════════════════════════════════ reminders panel ══
+
+const reminderPanel = $('reminderPanel');
+
+function formatDue(ts) {
+  if (!ts || !Number.isFinite(Number(ts))) return 'NO TIME';
+  const date = new Date(Number(ts) * 1000);
+  const now = new Date();
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === now.toDateString()) return `TODAY ${time}`;
+  const day = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  return `${day} ${time}`;
+}
+
+function reminderRow(item) {
+  const row = document.createElement('div');
+  row.className = 'reminder-item';
+
+  const due = document.createElement('div');
+  due.className = 'reminder-due';
+  const repeat = item.repeat && item.repeat !== 'none' ? ` · ${item.repeat}` : '';
+  due.textContent = `${formatDue(item.due_ts)}${repeat}`;
+
+  const text = document.createElement('div');
+  text.className = 'reminder-text';
+  text.textContent = item.text || '';
+
+  const actions = document.createElement('div');
+  actions.className = 'reminder-actions';
+  const snooze = document.createElement('button');
+  snooze.type = 'button';
+  snooze.textContent = '+5 MIN';
+  snooze.addEventListener('click', () => reminderAction(
+    'reminder.snooze', { id: item.id, minutes: 5 }, 'snoozed'));
+  const done = document.createElement('button');
+  done.type = 'button';
+  done.textContent = 'DONE';
+  done.addEventListener('click', () => reminderAction(
+    'reminder.complete', { id: item.id }, 'completed'));
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.textContent = 'CANCEL';
+  cancel.addEventListener('click', () => reminderAction(
+    'reminder.cancel', { id: item.id }, 'cancelled'));
+  actions.append(snooze, done, cancel);
+
+  row.append(due, text, actions);
+  return row;
+}
+
+function renderReminders() {
+  const list = $('reminderList');
+  list.replaceChildren();
+  for (const item of state.reminders) list.appendChild(reminderRow(item));
+  $('reminderEmpty').style.display = state.reminders.length ? 'none' : 'block';
+  const btn = $('btnReminders');
+  btn.textContent = state.reminders.length
+    ? `REMINDERS ${state.reminders.length}`
+    : 'REMINDERS';
+  btn.classList.toggle('on', state.reminders.length > 0);
+}
+
+function toggleReminders(force) {
+  const show = force ?? !reminderPanel.classList.contains('show');
+  reminderPanel.classList.toggle('show', show);
+  if (show) refreshReminders();
+}
+
+async function refreshReminders() {
+  if (!ws.connected) return;
+  try {
+    const res = await ws.request('reminders.list', { status: 'pending', limit: 50 });
+    state.setReminders(res?.reminders || []);
+  } catch (_err) {
+    // Reminders may be disabled server-side; the panel simply stays empty.
+  }
+}
+
+async function reminderAction(topic, payload, verb) {
+  try {
+    await ws.request(topic, payload);
+    toast(`reminder ${verb}`, 'ok');
+    await refreshReminders();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+$('btnReminders').addEventListener('click', () => toggleReminders());
+$('btnReminderClose').addEventListener('click', () => toggleReminders(false));
+$('reminderForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const text = $('reminderText').value.trim();
+  const when = $('reminderWhen').value.trim();
+  if (!text || !when || !ws.connected) return;
+  try {
+    await ws.request('reminder.create', { text, when });
+    $('reminderText').value = '';
+    $('reminderWhen').value = '';
+    toast('reminder set', 'ok');
+    await refreshReminders();
+  } catch (err) {
+    toast(`reminder failed · ${err.message}`, 'error');
+  }
+});
+
+bus.subscribe('state.reminders', () => renderReminders());
+
+bus.subscribe('reminder.created', (_t, d) => {
+  if (d?.reminder) state.upsertReminder(d.reminder);
+});
+
+bus.subscribe('reminder.snoozed', (_t, d) => {
+  if (d?.reminder) state.upsertReminder(d.reminder);
+});
+
+bus.subscribe('reminder.cancelled', (_t, d) => {
+  if (d?.reminder?.id) state.removeReminder(d.reminder.id);
+});
+
+bus.subscribe('reminder.fired', (_t, d) => {
+  const reminder = d?.reminder;
+  if (!reminder) return;
+  if (d.next_due_ts) state.upsertReminder(reminder);
+  else state.removeReminder(reminder.id);
+  toast(`REMINDER · ${reminder.text}`, 'ok', 9000);
+  refreshReminders();
+});
+
 // ══════════════════════════════════════════════════════════ bus wiring ══
 
 bus.subscribe('assistant.state', (_t, d) => {
@@ -199,6 +328,7 @@ bus.subscribe('transport.state', (_t, d) => {
   if (!state.connected && wasConnected && !d?.intentional) {
     toast('connection lost — retrying', 'info');
   }
+  if (state.connected) refreshReminders();
 });
 
 bus.subscribe('transport.auth', (_t, d) => {
@@ -371,6 +501,7 @@ function boot() {
       }, 20000);
       if (info?.ok) state.systemInfo = info.data;
     } catch (_err) { /* telemetry is best-effort */ }
+    await refreshReminders();
     toast('J.A.R.V.I.S. online', 'ok');
   }).catch((err) => {
     toast(`connection failed · ${err.message}`, 'error', 8000);

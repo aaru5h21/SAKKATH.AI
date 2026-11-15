@@ -45,12 +45,14 @@ export class CursorController {
     this.visible = false;
     this._hadFirstSample = false;
     this.el.classList.remove('visible');
+    this.label?.classList.remove('visible');
   }
 
   show() {
     if (this.visible) return;
     this.visible = true;
     this.el.classList.add('visible');
+    this.label?.classList.add('visible');
   }
 
   /** Advance smoothing and reposition the DOM cursor. */
@@ -63,6 +65,10 @@ export class CursorController {
     const yPx = ((1 - this.current.y) / 2) * window.innerHeight;
     this.el.style.left = `${xPx.toFixed(1)}px`;
     this.el.style.top = `${yPx.toFixed(1)}px`;
+    if (this.label) {
+      this.label.style.left = `${xPx.toFixed(1)}px`;
+      this.label.style.top = `${yPx.toFixed(1)}px`;
+    }
     this.el.classList.toggle('pinching', this.pinching);
     return this.current;
   }

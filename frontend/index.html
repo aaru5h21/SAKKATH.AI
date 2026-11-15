@@ -84,15 +84,70 @@
     .toast.ok { border-color: #5cffb1; }
     .toast.error { border-color: #ff4d6d; }
     .toast.out { opacity: 0; transform: translateX(8px); }
+    #btnReminders.active { color: #06151b; background: var(--cyan); border-color: var(--cyan); }
+    #reminderPanel {
+      position: fixed; top: 74px; right: 22px; z-index: 20;
+      width: min(340px, 86vw); max-height: min(62vh, 580px);
+      display: none; flex-direction: column;
+      border: 1px solid var(--line); background: rgba(3, 12, 20, 0.92);
+      border-radius: 4px; padding: 12px;
+      box-shadow: 0 0 42px rgba(77, 227, 255, 0.10);
+    }
+    #reminderPanel.show { display: flex; }
+    .reminder-head {
+      display: flex; justify-content: space-between; align-items: center;
+      letter-spacing: 0.2em; font-size: 11px; color: var(--cyan);
+    }
+    .reminder-head button {
+      background: transparent; border: 0; color: var(--muted);
+      font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px;
+    }
+    .reminder-head button:hover { color: var(--text); }
+    #reminderForm { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    #reminderForm input {
+      background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line);
+      color: var(--text); padding: 7px 8px; border-radius: 3px; outline: 0;
+      letter-spacing: 0.03em;
+    }
+    #reminderForm input:focus { border-color: var(--cyan); }
+    #reminderForm .row { display: flex; gap: 6px; }
+    #reminderForm .row input { flex: 1; min-width: 0; }
+    #reminderAdd {
+      background: var(--cyan); color: #06151b; border: 0; border-radius: 3px;
+      padding: 7px 12px; cursor: pointer; letter-spacing: 0.12em;
+    }
+    .reminder-hint { color: var(--muted); font-size: 10px; line-height: 1.35; }
+    #reminderList {
+      overflow-y: auto; display: flex; flex-direction: column;
+      gap: 6px; margin: 10px 0 4px; scrollbar-width: thin;
+    }
+    .reminder-item {
+      border-left: 2px solid var(--cyan); background: rgba(77, 227, 255, 0.05);
+      padding: 7px 9px;
+    }
+    .reminder-due { color: var(--cyan); font-size: 10px; letter-spacing: 0.08em; }
+    .reminder-text { font-size: 12px; margin: 3px 0 6px; line-height: 1.35; overflow-wrap: anywhere; }
+    .reminder-actions { display: flex; gap: 6px; }
+    .reminder-actions button {
+      background: transparent; border: 1px solid var(--line); color: var(--muted);
+      padding: 3px 8px; font-size: 10px; border-radius: 2px; cursor: pointer;
+      letter-spacing: 0.08em;
+    }
+    .reminder-actions button:hover { color: var(--text); border-color: var(--cyan); }
+    #reminderEmpty { color: var(--muted); font-size: 11px; padding: 8px 2px; }
     #handCursor {
       position: fixed; width: 17px; height: 17px; margin: -8px 0 0 -8px; border-radius: 50%;
       border: 1px solid var(--cyan); box-shadow: 0 0 15px var(--cyan-dim);
-      opacity: 0; pointer-events: none; transition: opacity 0.15s;
+      opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.08s;
     }
+    #handCursor.visible { opacity: 1; }
+    #handCursor.pinching { transform: scale(0.65); background: var(--cyan-dim); }
     #cursorLabel {
       position: fixed; margin: 13px 0 0 13px; color: var(--muted); font-size: 10px;
       letter-spacing: 0.1em; pointer-events: none; opacity: 0;
+      transition: opacity 0.15s;
     }
+    #cursorLabel.visible { opacity: 1; }
     @media (max-width: 720px) {
       #hud { padding: 14px; }
       .bottom { flex-direction: column; align-items: stretch; }
@@ -115,6 +170,7 @@
     <header class="topbar">
       <div class="brand">J.A.R.V.I.S. // MARK-01<small>just a rather very intelligent system</small></div>
       <div class="controls">
+        <button id="btnReminders" class="chip" type="button">REMINDERS</button>
         <button id="btnVoice" class="chip none" type="button">MIC OFF</button>
         <button id="btnCam" class="chip none" type="button">CAM OFF</button>
       </div>
@@ -139,6 +195,22 @@
       </form>
     </footer>
   </div>
+  <aside id="reminderPanel" aria-label="Reminders">
+    <div class="reminder-head">
+      <span>REMINDERS</span>
+      <button id="btnReminderClose" type="button" aria-label="Close reminders">&times;</button>
+    </div>
+    <form id="reminderForm" autocomplete="off">
+      <input id="reminderText" type="text" maxlength="200" placeholder="what to remember" required>
+      <div class="row">
+        <input id="reminderWhen" type="text" maxlength="80" placeholder="in 10 minutes / tomorrow at 9" required>
+        <button id="reminderAdd" type="submit">ADD</button>
+      </div>
+      <div class="reminder-hint">Try “in 2 hours”, “weekdays at 08:30”, “every 45 minutes”.</div>
+    </form>
+    <div id="reminderList"></div>
+    <div id="reminderEmpty">No pending reminders.</div>
+  </aside>
   <div id="handCursor"></div>
   <div id="cursorLabel"></div>
   <div id="toasts" aria-live="polite"></div>

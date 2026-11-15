@@ -65,6 +65,13 @@ class Topics:
     MEMORY_SEARCHED = "memory.searched"
     MEMORY_DELETED = "memory.deleted"
 
+    # reminders
+    REMINDER_CREATED = "reminder.created"
+    REMINDER_FIRED = "reminder.fired"
+    REMINDER_CANCELLED = "reminder.cancelled"
+    REMINDER_SNOOZED = "reminder.snoozed"
+    REMINDER_LIST = "reminder.list"
+
     # voice
     VOICE_STATE = "voice.state"            # IDLE|LISTENING|THINKING|SPEAKING
     VOICE_PARTIAL = "voice.partial"        # streaming partial transcript

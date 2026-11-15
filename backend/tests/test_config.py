@@ -22,6 +22,14 @@ def test_defaults_when_no_file(tmp_path):
     cfg = load_settings(config_path=None, overrides={})
     assert cfg.server.port == 8765
     assert cfg.llm.provider == "openai_compat"
+    assert cfg.reminders.enabled is True
+    assert cfg.reminders.check_interval_s == 1.0
+    assert cfg.tools.computer_control is True
+    assert cfg.tools.file_ops is True
+    assert cfg.tools.shell_commands is True
+    assert cfg.tools.screen_vision is True
+    assert cfg.vision.ocr_engine == "auto"
+    assert "git" in cfg.tools.command_allowlist
 
 
 def test_yaml_then_env_then_override_layering(tmp_path, monkeypatch):

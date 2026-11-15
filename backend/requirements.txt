@@ -21,6 +21,12 @@ ddgs>=6.0                # web search without an API key
 faster-whisper>=1.0      # local speech-to-text
 webrtcvad>=2.0           # better voice activity detection
 
+# optional OCR / desktop-control fallbacks (Windows uses built-in SendInput
+# and the built-in WinRT OCR engine, so neither is required on Windows)
+# pytesseract>=0.3.10    # OCR fallback; also install the Tesseract binary
+# winocr>=0.1            # alternate OCR fallback
+# pyautogui>=0.9.54      # mouse/keyboard fallback on macOS/Linux
+
 # development
 pytest>=8.0
 pytest-asyncio>=0.23

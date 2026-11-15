@@ -21,6 +21,8 @@ from jarvis.llm import build_provider
 from jarvis.logging_setup import get_logger, set_client_log_sink
 from jarvis.memory import MemoryManager, MemoryPolicy, SQLiteMemoryStore
 from jarvis.memory.tools import register_memory_tools
+from jarvis.reminders import ReminderManager, ReminderScheduler, ReminderStore
+from jarvis.reminders.tools import register_reminder_tools
 from jarvis.tools import ToolExecutor, ToolRegistry
 from jarvis.tools.builtin import register_builtin_tools
 from jarvis.transport.server import WSServer
@@ -54,6 +56,8 @@ class JarvisApp:
         self.registry = ToolRegistry()
         self.executor: ToolExecutor | None = None
         self.memory: MemoryManager | None = None
+        self.reminders: ReminderManager | None = None
+        self.reminder_scheduler: ReminderScheduler | None = None
         self.llm: Any = None
         self.voice: VoicePipeline | None = None
         self.gestures: GestureController | None = None
@@ -82,7 +86,7 @@ class JarvisApp:
                         extra={"path": str(workspace), "error": str(exc)})
 
         # 1. tools -------------------------------------------------------
-        register_builtin_tools(self.registry)
+        register_builtin_tools(self.registry, self.settings)
         self.executor = ToolExecutor(self.registry, self.bus, self.settings)
 
         # 2. memory ------------------------------------------------------
@@ -93,6 +97,17 @@ class JarvisApp:
         register_memory_tools(self.registry, self.memory)
         self.server.tool_executor = self.executor     # read-only HUD telemetry
         self.server.tool_registry = self.registry
+
+        # 2.5 reminders --------------------------------------------------
+        if self.settings.reminders.enabled:
+            reminder_store = ReminderStore(self.settings.reminders.path)
+            self.reminders = ReminderManager(
+                reminder_store, self.bus, self.settings.reminders)
+            await self.reminders.startup()
+            register_reminder_tools(self.registry, self.reminders)
+            self.server.reminders = self.reminders
+            self.reminder_scheduler = ReminderScheduler(
+                self.reminders, self.settings.reminders.check_interval_s)
 
         # 3. LLM ---------------------------------------------------------
         self.llm = build_provider(self.settings, self.bus)
@@ -124,9 +139,16 @@ class JarvisApp:
         # 5. orchestrator -------------------------------------------------
         self.orchestrator = Orchestrator(
             self.settings, self.bus, self.llm, self.memory,
-            self.executor, self.registry, self.voice,
+            self.executor, self.registry, self.voice, self.reminders,
         )
         await self.orchestrator.start()
+
+        # 5.5 reminders scheduler ---------------------------------------
+        # Start the scheduler only once the orchestrator is subscribed to
+        # reminder.fired, otherwise a reminder due during startup could fire
+        # into the void.
+        if self.reminder_scheduler is not None:
+            await self.reminder_scheduler.start()
 
         # 6. transport ---------------------------------------------------
         await self.server.start()
@@ -141,12 +163,20 @@ class JarvisApp:
         self._install_signal_handlers()
 
         self._started = True
+        reminder_count = 0
+        if self.reminders is not None:
+            try:
+                reminder_count = await self.reminders.store.active_count()
+            except Exception:  # pragma: no cover - telemetry only
+                log.warning("could not count reminders", exc_info=True)
         startup = {
             "tools": self.registry.summary(),
             "voice": self.voice.available,
             "vision": self.gestures.available,
             "llm": self.llm.describe(),
             "port": self.settings.server.port,
+            "reminders": {"enabled": self.reminders is not None,
+                          "active": reminder_count},
         }
         self.server.runtime_info.update({
             "voice": {"state": "idle" if self.voice.available else "stopped",
@@ -155,6 +185,7 @@ class JarvisApp:
                        "available": self.gestures.available},
             "llm": startup["llm"],
             "port": startup["port"],
+            "reminders": startup["reminders"],
         })
         await self.bus.publish(Topics.SYSTEM_STARTUP, startup, source="app")
         try:
@@ -279,11 +310,14 @@ class JarvisApp:
 
         steps: list[tuple[str, Any]] = [
             ("server", self.server.stop),
+            ("reminder_scheduler", (self.reminder_scheduler.stop
+                                    if self.reminder_scheduler else None)),
             ("voice", self.voice.stop if self.voice else None),
             ("gestures", self.gestures.stop if self.gestures else None),
             ("orchestrator", self.orchestrator.stop if self.orchestrator else None),
             ("llm", self.llm.close if self.llm else None),
             ("executor", self.executor.close if self.executor else None),
+            ("reminders", self.reminders.shutdown if self.reminders else None),
             ("memory", self.memory.shutdown if self.memory else None),
         ]
         for name, step in steps:

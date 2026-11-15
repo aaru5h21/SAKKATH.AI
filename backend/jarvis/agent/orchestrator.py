@@ -49,6 +49,7 @@ class Orchestrator:
         executor: ToolExecutor,
         registry: ToolRegistry,
         voice: VoicePipeline | None = None,
+        reminders: Any | None = None,
     ) -> None:
         self.settings = settings
         self.bus = bus
@@ -57,6 +58,7 @@ class Orchestrator:
         self.executor = executor
         self.registry = registry
         self.voice = voice
+        self.reminders = reminders
         self.state = AssistantState.IDLE
         self._subs: list[str] = []
         self._busy = False
@@ -66,6 +68,8 @@ class Orchestrator:
         self._subs.append(self.bus.subscribe(Topics.CHAT_REQUEST, self._on_chat_request,
                                              source="orchestrator"))
         self._subs.append(self.bus.subscribe(Topics.VOICE_UTTERANCE, self._on_voice_utterance,
+                                             source="orchestrator"))
+        self._subs.append(self.bus.subscribe(Topics.REMINDER_FIRED, self._on_reminder_fired,
                                              source="orchestrator"))
         log.info("orchestrator ready", extra={"tools": len(self.registry)})
 
@@ -92,6 +96,19 @@ class Orchestrator:
             return
         await self.handle(text, source="voice",
                           correlation_id=event.correlation_id or event.event_id)
+
+    async def _on_reminder_fired(self, event: Event) -> None:
+        settings = getattr(self.settings, "reminders", None)
+        if settings is not None and not getattr(settings, "announce", True):
+            return
+        reminder = event.data.get("reminder") or {}
+        text = str(reminder.get("text", "")).strip()
+        if not text:
+            return
+        await self.announce(
+            f"Reminder: {text}",
+            correlation_id=event.correlation_id or event.event_id,
+        )
 
     # ------------------------------------------------------------ main flow
     async def handle(self, text: str, *, source: str = "text",
@@ -165,7 +182,15 @@ class Orchestrator:
 
         await self.memory.remember_turn("user", text, metadata={"source": source})
 
-        system = self._build_system_prompt(facts_text, preferences, search_text)
+        reminders_text = ""
+        if self.reminders is not None:
+            try:
+                reminders_text = await self.reminders.upcoming_text()
+            except Exception:  # pragma: no cover - prompt must never fail
+                log.warning("could not load reminders", exc_info=True)
+
+        system = self._build_system_prompt(
+            facts_text, preferences, search_text, reminders_text)
 
         messages: list[ChatMessage] = [ChatMessage(role="system", content=system)]
         messages.extend(ChatMessage(role=t["role"], content=t["content"]) for t in history)
@@ -228,6 +253,31 @@ class Orchestrator:
         return result.as_text()
 
     # -------------------------------------------------------------- outputs
+    async def announce(self, text: str, *, correlation_id: str | None = None,
+                       speak: bool = True) -> None:
+        """Push an unprompted announcement (reminders) to HUD and voice."""
+        text = (text or "").strip()
+        if not text:
+            return
+        cid = correlation_id or f"announce-{int(time.time() * 1000)}"
+        await self.bus.publish(Topics.ASSISTANT_TRANSCRIPT, {
+            "role": "assistant", "text": text, "final": True,
+            "source": "reminder",
+        }, source="orchestrator", correlation_id=cid)
+        await self.bus.publish(Topics.CHAT_RESPONSE, {
+            "text": text, "source": "reminder", "duration_s": 0.0,
+        }, source="orchestrator", correlation_id=cid)
+        try:
+            await self.memory.remember_turn(
+                "assistant", text, metadata={"source": "reminder"})
+        except Exception:  # pragma: no cover - announcements must not fail
+            log.warning("could not store reminder announcement", exc_info=True)
+        if speak and self.voice is not None and self.voice.available:
+            await self.bus.publish(Topics.VOICE_SPEAK, {"text": text},
+                                   source="orchestrator", correlation_id=cid)
+        elif not self._busy:
+            await self._set_state(AssistantState.IDLE)
+
     async def _speak(self, text: str, cid: str) -> None:
         if self.voice is not None and self.voice.available:
             await self.bus.publish(Topics.VOICE_SPEAK, {"text": text},
@@ -245,7 +295,7 @@ class Orchestrator:
 
     # ---------------------------------------------------------------- prompt
     def _build_system_prompt(self, facts: str, preferences: dict[str, str],
-                             search: str) -> str:
+                             search: str, reminders: str = "") -> str:
         parts = [self.settings.llm.system_prompt,
                  f"Current time: {time.strftime('%Y-%m-%d %H:%M:%S')}."]
         if preferences:
@@ -255,8 +305,19 @@ class Orchestrator:
             parts.append(facts)
         if search:
             parts.append(f"Potentially relevant memories:\n{search}")
+        if reminders:
+            parts.append(
+                "Upcoming reminders (use cancel_reminder/snooze_reminder with "
+                f"these ids when asked):\n{reminders}")
         parts.append(
             "When a task requires a tool, call it. Prefer one tool call per turn. "
-            "Do not claim an action happened unless the tool result says OK."
+            "Do not claim an action happened unless the tool result says OK. "
+            "You can move the mouse, click, type, press keys, read/write files in "
+            "the workspace, run allow-listed commands, and read the screen with "
+            "OCR. Screen reading and destructive actions require the user's "
+            "confirmation; wait for the tool result instead of assuming success. "
+            "When clicking text, prefer click_text_on_screen; when you need to "
+            "inspect first, use find_text_on_screen then click with the returned "
+            "coordinates."
         )
         return "\n\n".join(parts)

@@ -26,6 +26,19 @@ without touching the rest. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full
   audio-reactive visualizer; HUD state is driven entirely by backend events.
 - **Persistent memory** — SQLite store (with FTS search) for conversation history,
   facts, and preferences, filtered by a privacy policy before anything is saved.
+- **Reminders** - natural-language one-off and repeating reminders in SQLite
+  (`in 20 minutes`, `tomorrow at 09:30`, `weekdays at 9am`, `every 45 minutes`),
+  announced in the HUD and spoken; a side panel lists, completes, snoozes and cancels
+  them.
+- **Computer control** - move/click/drag/scroll, type Unicode text, press key
+  combinations, and open files or folders, all through validated tool calls.
+- **Workspace file tools** - list/read/write/delete only inside a configured
+  workspace root; path traversal and absolute escapes are rejected.
+- **Shell commands** - argv-only execution (no `shell=True`) restricted to a
+  configurable executable allow-list and the workspace directory.
+- **Screen reading (OCR)** - read visible text or locate/click a phrase using the
+  built-in Windows OCR engine (fallbacks: Tesseract, `winocr`). Always
+  confirmation-gated.
 - **Graceful degradation** — optional capabilities (voice, vision, search, neural TTS)
   are imported lazily; if a dependency or device is missing, the rest still runs.
 
@@ -38,6 +51,8 @@ without touching the rest. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full
 | Memory | SQLite (`sqlite3`) with FTS5 |
 | Voice | `sounddevice`, `faster-whisper`, `webrtcvad`, `pyttsx3` / `edge-tts` |
 | Vision | OpenCV + MediaPipe Tasks (hand landmarks) |
+| Screen OCR | WinRT (built-in on Windows) / `pytesseract` / `winocr` |
+| OS integration | Win32 `SendInput` via `ctypes` (optional `pyautogui` fallback) |
 | Frontend | Vanilla ES modules + Three.js (WebGL) |
 | Protocol | JSON over WebSocket (versioned envelopes) |
 
@@ -147,15 +162,61 @@ python -m jarvis --print-config     # resolved config, secrets redacted
 python -m jarvis --list-tools
 ```
 
+Reminder, tool-family, workspace and OCR settings live in
+`backend/config/jarvis.yaml`:
+
+```yaml
+reminders:
+  enabled: true
+  check_interval_s: 1.0
+  announce: true
+  path: ""                  # empty -> backend/data/reminders.db
+
+tools:
+  computer_control: true
+  file_ops: true
+  shell_commands: true
+  screen_vision: true
+  command_allowlist: [python, node, npm, git, where, echo]
+  max_read_bytes: 200000
+  max_write_bytes: 1000000
+
+vision:
+  ocr_engine: auto          # auto | winrt | winocr | pytesseract | none
+  ocr_language: ""          # empty = Windows user profile languages
+  ocr_timeout_s: 20
+
+security:
+  workspace_root: ""        # empty -> <home>/JarvisWorkspace
+```
+
+On Windows 10/11 the built-in OCR engine needs no extra packages. Install the
+*optional* commented dependencies in `requirements.txt` (`pytesseract` +
+Tesseract, or `winocr`) only if you want fallbacks.
+
 ## Tools
 
 Tools are opt-in, hand-written functions — no `eval`, no `exec`, no arbitrary shell.
 Execution is `schema validation → permission gate → confirmation gate → timeout-wrapped
 run → structured result`.
 
-Included: `open_application`, `open_website`, `search_web`, `take_screenshot`,
-`get_system_information`, `control_media`. Adding one is a single file in
-`backend/jarvis/tools/builtin/` plus a `register(registry)` call.
+Core: `open_application`, `open_website`, `search_web`, `take_screenshot`,
+`get_system_information`, `control_media`, `move_mouse`, `click`, `scroll`,
+`type_text`, `press_keys`, `drag`, `open_path`.
+
+File, shell and screen families: `list_files`, `read_file`, `write_file`,
+`delete_file`, `make_directory`, `run_command`, `look_at_screen`,
+`find_text_on_screen`, `click_text_on_screen`.
+
+Each family can be disabled in `config/jarvis.yaml` with
+`tools.computer_control`, `tools.file_ops`, `tools.shell_commands` and
+`tools.screen_vision`. `run_command` additionally checks
+`tools.command_allowlist`; file tools are confined to `security.workspace_root`.
+
+Reminders are exposed both to the LLM (`create_reminder`, `list_reminders`,
+`cancel_reminder`, `snooze_reminder`, `complete_reminder`) and to the HUD over
+WebSocket (`reminder.create`, `reminders.list`, ...). Adding a tool is still a
+single file in `backend/jarvis/tools/builtin/` plus a `register(registry)` call.
 
 ## Testing
 
@@ -183,7 +244,9 @@ default.
    the configured risk threshold; confirmations are bound to the requesting client
    and fail closed on timeout.
 5. URL schemes restricted to `http`/`https`; optional domain blocklist.
-6. File-adjacent tools are confined to a configured workspace root.
+6. File tools are confined to a configured workspace root; `run_command` has no
+   shell, uses an argv list, and only launches executables on
+   `tools.command_allowlist` inside the workspace.
 7. Memory policy filters secrets before persistence; internals never leak to the client.
 8. Remote shutdown is disabled unless explicitly enabled in configuration.
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -144,6 +145,25 @@ async def test_tool_invoke_rejects_non_object_args(settings, bus):
         await _cmd_tool_invoke(
             server, client, protocol.command("tool.invoke", {"name": "x", "args": None}))
     assert not isinstance(excinfo.value, ProtocolError)
+
+
+async def test_repeated_auth_sends_only_one_result(settings, bus):
+    class _Conn:
+        def __init__(self) -> None:
+            self.sent: list[str] = []
+
+        async def send(self, raw: str) -> None:
+            self.sent.append(raw)
+
+    conn = _Conn()
+    client = Client(conn, "c1")  # type: ignore[arg-type]
+    client.authed = True
+    server = WSServer(settings, bus)
+
+    await server._dispatch(client, protocol.command("auth", {"token": ""}))
+
+    assert len(conn.sent) == 1
+    assert json.loads(conn.sent[0])["type"] == "result"
 
 
 async def test_auth_timeout_task_is_cancelled_on_stop(settings, bus):

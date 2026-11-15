@@ -97,16 +97,17 @@ class AudioAnalyser:
         spectrum = np.abs(np.fft.rfft(samples * np.hanning(len(samples))))
         freqs = np.fft.rfftfreq(len(samples), d=1.0 / self.sample_rate)
 
-        # 8 edges → 8 bands: the last band stays open-ended up to Nyquist.
+        # 8 bands: the last band stays open-ended up to Nyquist so higher
+        # sample rates (pyttsx3 22.05 kHz, edge-tts 24 kHz) don't lose the
+        # 5.1–10.2 kHz range that would otherwise fall outside the fixed edges.
         bands = np.zeros(len(self.band_edges), dtype=np.float32)
         edges = [0, *self.band_edges]
-        for i in range(len(edges) - 1):
-            mask = (freqs >= edges[i]) & (freqs < edges[i + 1])
+        for i in range(len(bands)):
+            lo = edges[i]
+            hi = edges[i + 1] if i + 1 < len(bands) else None
+            mask = freqs >= lo if hi is None else (freqs >= lo) & (freqs < hi)
             if mask.any():
                 bands[i] = float(spectrum[mask].mean())
-        top = freqs >= edges[-1]
-        if top.any():
-            bands[-1] = float(spectrum[top].mean())
         peak = float(bands.max()) or 1.0
         bands = np.clip(bands / peak, 0.0, 1.0)
         self._smooth_bands = 0.55 * self._smooth_bands + 0.45 * bands

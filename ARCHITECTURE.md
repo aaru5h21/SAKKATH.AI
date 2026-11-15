@@ -73,6 +73,12 @@ Jarvis/
 
 ---
 
+Computer-control additions: `system/` (Win32 `SendInput` desktop control,
+workspace path confinement, shell-free process runner), `reminders/` (parser,
+SQLite store, manager, scheduler, LLM tools), and `vision/ocr.py` with the
+bundled `win_ocr.ps1` WinRT engine. The screen-reading tools live in
+`tools/builtin/screen_vision.py`; file/control/shell tools are siblings.
+
 ## 2. Module responsibilities
 
 | Module | Responsibility | Depends on |
@@ -84,6 +90,9 @@ Jarvis/
 | `tools` | Tool registration, JSON-schema arg validation, permission levels, confirmation flow, timeouts, sandboxed execution. | events, config |
 | `llm` | Abstract provider. Chat + tool-calling. No memory access — memory is injected as context by the orchestrator. | config |
 | `memory` | Persistence of conversations, preferences, explicit facts. Search + deletion. Privacy policy decides what is stored. | config |
+| `reminders` | Natural-language parsing, SQLite persistence, scheduling, LLM tools (`create_reminder`, `list_reminders`, `cancel_reminder`, `snooze_reminder`, `complete_reminder`) and `reminder.*` bus events. | events, config |
+| `system` | Desktop `SendInput` (mouse/keys/Unicode text), workspace-confined path resolution, and argv-only allow-listed process execution. | config, tools |
+| `vision.ocr` | Screen OCR with provider fallback (WinRT on Windows, then pytesseract, then winocr) returning lines/words in image pixels. | config |
 | `voice` | Capture, VAD, wake word, STT, TTS, playback, audio analysis, state transitions. | events, agent |
 | `vision` | Camera frames → MediaPipe landmarks → smoothed gesture events. Never acts on system directly. | events |
 | `agent.orchestrator` | Single reasoning loop: transcript → memory context → LLM → tool calls → confirmation → execution → response → TTS + frontend. | llm, memory, tools, events |
@@ -143,6 +152,11 @@ broadcast `error` topic.
 |---|---|---|
 | `auth` | `{token}` | `{ok: true}` |
 | `chat.submit` | `{text, source: text\|voice}` | `{accepted, correlation_id}`; results arrive as events |
+| `reminders.list` | `{status?: pending\|done\|cancelled\|all, limit?}` | `{reminders[]}` |
+| `reminder.create` | `{text, when?, due_ts?, repeat?, time_of_day?, interval_minutes?}` | `{reminder}` |
+| `reminder.cancel` | `{id}` | `{id, cancelled: true}` |
+| `reminder.complete` | `{id}` | `{id, completed: true}` |
+| `reminder.snooze` | `{id, minutes?}` | `{reminder}` |
 | `tool.confirm` | `{call_id, approved: bool}` | `{call_id, approved}`; only the owning client can decide |
 | `tools.list` | `{}` | `{tools[]}` |
 | `tool.invoke` | `{name, args}` | READ-only tool result; higher permissions are rejected |
@@ -210,7 +224,10 @@ camera ─▶ MediaPipe ─▶ landmarks ─▶ classifier(pure) ─▶ smoothin
   besides the orchestrator's direct façade calls.
 
 Topics are namespaced: `chat.*`, `assistant.*`, `tool.*`, `memory.*`, `voice.*`,
-`gesture.*`, `hand.*`, `system.*`, `audio.*`, `ui.*`.
+`gesture.*`, `hand.*`, `system.*`, `audio.*`, `ui.*`, `reminder.*`. Reminder
+events are `reminder.created`, `reminder.fired`, `reminder.cancelled`,
+`reminder.snoozed` and `reminder.list`; `reminder.fired` is consumed by the
+orchestrator to announce the reminder in the HUD and through TTS.
 
 ---
 
@@ -242,7 +259,16 @@ timeout-wrapped run → structured ToolResult(ok/data/error) → event log`.
 - Adding a tool = one file in `tools/builtin/` + `register(registry)` call.
 
 Included tools: `open_application`, `open_website`, `search_web`, `take_screenshot`,
-`get_system_information`, `control_media`.
+`get_system_information`, `control_media`, `move_mouse`, `click`, `scroll`,
+`type_text`, `press_keys`, `drag`, `open_path`, `list_files`, `read_file`,
+`write_file`, `delete_file`, `make_directory`, `run_command`, `look_at_screen`,
+`find_text_on_screen`, `click_text_on_screen`, plus the five reminder tools.
+
+Tool families are gated by `tools.computer_control`, `tools.file_ops`,
+`tools.shell_commands` and `tools.screen_vision`. File tools resolve through
+`system/paths.py` and cannot escape `security.workspace_root`; `run_command`
+uses an argv list (never a shell), requires confirmation, and only resolves
+executables on `tools.command_allowlist`.
 
 ---
 
@@ -257,7 +283,10 @@ Included tools: `open_application`, `open_website`, `search_web`, `take_screensh
    it when their risk reaches the configured threshold. Decisions are bound to the
    initiating client.
 5. **URL allow/deny** for `open_website` (scheme `http/https` only, optional blocklist).
-6. **Path confinement** for file-adjacent tools under a configured workspace root.
+6. **Path confinement** for file tools under a configured workspace root. Shell
+   execution is argv-only (no `shell=True`), allow-listed, confirmation-gated and
+   runs with the workspace as its working directory. Screen OCR is always
+   confirmation-gated because the screen may contain private data.
 7. **Memory privacy**: `policy.py` filters secrets (cards, keys, emails patterns)
    before persistence; sensitive turns are stored only if `memory.store_sensitive`
    is explicitly enabled.
@@ -288,7 +317,11 @@ Layered (later overrides earlier): built-in defaults → `config/jarvis.yaml` �
 environment variables (`JARVIS_*`, secrets like `OPENAI_API_KEY`) → CLI flags.
 Validated by pydantic; startup fails fast on invalid config.
 
-Sections: `server`, `llm`, `memory`, `tools`, `voice`, `vision`, `ui`, `logging`, `security`.
+Sections: `server`, `llm`, `memory`, `reminders`, `tools`, `voice`, `vision`,
+`ui`, `logging`, `security`. The new `reminders` block controls enablement,
+SQLite path, tick interval and announcement; `tools` adds the four family flags,
+command allow-list and read/write caps; `vision` adds `ocr_engine`,
+`ocr_language` and `ocr_timeout_s`.
 
 ---
 
@@ -311,7 +344,11 @@ Sections: `server`, `llm`, `memory`, `tools`, `voice`, `vision`, `ui`, `logging`
   store (tmp SQLite), audio smoothing, config layering.
 - **Fakes in tests only**: `FakeLLM` returning scripted tool calls; in-memory `MemoryStore`.
 - **Integration**: orchestrator end-to-end with FakeLLM + temp store + recording tools
-  asserting the whole "open Chrome" sequence of events.
+  asserting the whole "open Chrome" sequence of events, reminder announcement and
+  reminder context injection.
+- **New subsystems**: reminder parser/store/scheduler, path confinement, argv
+  validation and process execution, file tools (including traversal rejection),
+  OCR box math, and per-family tool registration.
 - **Frontend**: pure-logic modules (smoothing, protocol, AudioReactiveController math)
   are dependency-light and testable in Node (`node --test`); rendering verified manually.
 - **Optional hardware tests** (mic/camera) are marked `@pytest.mark.device` and skipped

@@ -163,6 +163,9 @@ export class AudioReactiveController {
     this._targetBands.fill(0);
     this._low = this._mid = this._high = 0;
     this._envRaw = 0;
+    this._source = null;
+    this._lastSampleTs = 0;
+    this._frames = 0;
     this._history.length = 0;
   }
 }

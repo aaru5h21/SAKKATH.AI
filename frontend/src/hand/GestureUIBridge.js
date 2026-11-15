@@ -75,6 +75,10 @@ export class GestureUIBridge {
 
   setEnabled(on) {
     this.enabled = on;
+    if (!on) {
+      this._endSelect();
+      this.onParallax(0, 0);
+    }
     this.panels?.setInteractionEnabled(on);
     this.state.bus.emit('ui.interaction', { enabled: on });
   }
@@ -103,7 +107,10 @@ export class GestureUIBridge {
 
   /** Called once per frame while pinching (continuous drag). */
   update() {
-    if (!this.enabled) return;
+    if (!this.enabled) {
+      this.onParallax(0, 0);
+      return;
+    }
     const ndc = this.cursor.ndc();
     this.onParallax(ndc.x, ndc.y);
     if (this._dragging && this.panels) {

@@ -15,6 +15,7 @@ export class AppState {
     this.transcript = [];        // {role, text, ts}
     this.toolStatus = new Map(); // callId -> {tool, status, risk, ts}
     this.tools = [];             // registered tools
+    this.reminders = [];         // pending reminders from the backend
     this.systemInfo = null;
     this.pendingConfirm = null;  // {call_id, tool, args, risk, description}
     this.gesture = '—';
@@ -45,6 +46,27 @@ export class AppState {
       const oldest = this.toolStatus.keys().next().value;
       this.toolStatus.delete(oldest);
     }
+  }
+
+  setReminders(list) {
+    this.reminders = Array.isArray(list) ? list.slice() : [];
+    this.bus.emit('state.reminders', this.reminders);
+  }
+
+  upsertReminder(reminder) {
+    if (!reminder?.id) return;
+    const index = this.reminders.findIndex((item) => item.id === reminder.id);
+    if (index >= 0) this.reminders[index] = { ...this.reminders[index], ...reminder };
+    else this.reminders.push(reminder);
+    this.reminders.sort((a, b) => (a.due_ts || 0) - (b.due_ts || 0));
+    this.bus.emit('state.reminders', this.reminders);
+  }
+
+  removeReminder(id) {
+    const next = this.reminders.filter((item) => item.id !== id);
+    if (next.length === this.reminders.length) return;
+    this.reminders = next;
+    this.bus.emit('state.reminders', this.reminders);
   }
 
   setPendingConfirm(payload) {

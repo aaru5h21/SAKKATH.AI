@@ -61,14 +61,15 @@ def _tool_registry(*, seen=None, confirm=False, permission=PermissionLevel.READ)
     return registry, ran
 
 
-async def _build(settings, bus, llm, registry=None):
+async def _build(settings, bus, llm, registry=None, reminders=None):
     store = SQLiteMemoryStore(settings.memory.path)
     memory = MemoryManager(
         store, MemoryPolicy(settings.memory.store_sensitive), settings, bus)
     await memory.startup()
     registry = registry or ToolRegistry()
     executor = ToolExecutor(registry, bus, settings)
-    orch = Orchestrator(settings, bus, llm, memory, executor, registry)
+    orch = Orchestrator(
+        settings, bus, llm, memory, executor, registry, reminders=reminders)
     return orch, memory, executor
 
 
@@ -205,4 +206,54 @@ async def test_concurrent_request_is_rejected_as_busy(settings, bus):
     gate.set()
     assert await asyncio.wait_for(first, timeout=2.0) == "done"
 
+    executor.close()
+
+class FakeReminders:
+    def __init__(self, text=""):
+        self.text = text
+
+    async def upcoming_text(self):
+        return self.text
+
+
+async def test_upcoming_reminders_are_added_to_the_system_prompt(settings, bus):
+    llm = ScriptedLLM([LLMResponse(text="Noted.")])
+    orch, _memory, executor = await _build(
+        settings, bus, llm,
+        reminders=FakeReminders("- [rem_1] 2026-11-15 18:00 buy milk"))
+
+    await orch.handle("what is next?", correlation_id="rem1")
+
+    system_prompt = llm.calls[0][0][1] or ""
+    assert "Upcoming reminders" in system_prompt
+    assert "buy milk" in system_prompt
+    assert "rem_1" in system_prompt
+
+    executor.close()
+
+
+async def test_fired_reminder_is_announced_and_stored(settings, bus):
+    settings.reminders.announce = True
+    llm = ScriptedLLM([])
+    orch, memory, executor = await _build(settings, bus, llm, reminders=FakeReminders())
+    await orch.start()
+    responses: list[dict] = []
+    transcripts: list[dict] = []
+    bus.subscribe(Topics.CHAT_RESPONSE, lambda event: responses.append(event.data))
+    bus.subscribe(Topics.ASSISTANT_TRANSCRIPT,
+                  lambda event: transcripts.append(event.data))
+
+    await bus.publish(
+        Topics.REMINDER_FIRED,
+        {"reminder": {"id": "rem_1", "text": "drink water"}},
+        source="test", correlation_id="fire-1")
+
+    assert responses[-1]["source"] == "reminder"
+    assert responses[-1]["text"] == "Reminder: drink water"
+    assert any(t["text"] == "Reminder: drink water" for t in transcripts)
+
+    history = await memory.recent_context()
+    assert any(m["content"] == "Reminder: drink water" for m in history)
+
+    await orch.stop()
     executor.close()

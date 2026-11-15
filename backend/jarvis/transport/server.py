@@ -48,6 +48,7 @@ BROADCAST_TOPICS: tuple[str, ...] = (
     "ui.*",
     "chat.response",
     "memory.*",
+    "reminder.*",
     "system.error",
     Topics.CLIENT_LOG,
 )
@@ -231,7 +232,8 @@ class WSServer:
             "client_id": client_id,
             "authed": client.authed or self.token is None,
             "token_required": self.token is not None,
-            "capabilities": ["chat", "tools", "audio", "hand", "voice", "panels"],
+            "capabilities": ["chat", "tools", "audio", "hand", "voice", "panels",
+                             "reminders"],
         }))
         await client.send(protocol.event("system.snapshot", self.snapshot()))
         await self.bus.publish(Topics.CLIENT_CONNECTED, {"client_id": client_id}, source="ws_server")
@@ -381,9 +383,11 @@ def _bool_field(data: dict[str, Any], key: str, default: bool) -> bool:
 
 
 async def _cmd_auth(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
-    ok = await server._try_auth(client, message)
-    if not ok:
-        raise AuthenticationError("invalid token")
+    # The first auth is handled by _try_auth() before dispatch (it sends the
+    # result itself). Reaching this handler means the client is already
+    # authenticated, so just acknowledge without sending a second result.
+    if not client.authed:
+        raise AuthenticationError("not authenticated")
     return {"ok": True}
 
 
@@ -496,6 +500,92 @@ async def _cmd_vision_toggle(server: WSServer, client: Client, message: Message)
     return {"accepted": True}
 
 
+def _reminders(server: WSServer):
+    manager = getattr(server, "reminders", None)
+    if manager is None:
+        raise ProtocolError("reminders are not available")
+    return manager
+
+
+async def _cmd_reminders_list(server: WSServer, client: Client,
+                              message: Message) -> dict[str, Any]:
+    manager = _reminders(server)
+    status = str(message.data.get("status", "pending") or "pending")
+    if status not in {"pending", "done", "cancelled", "all"}:
+        raise ProtocolError("status must be pending, done, cancelled or all")
+    try:
+        limit = int(message.data.get("limit", 50))
+    except (TypeError, ValueError) as exc:
+        raise ProtocolError("limit must be an integer") from exc
+    reminders = await manager.list(status, limit=limit)
+    return {"reminders": [item.to_dict() for item in reminders]}
+
+
+async def _cmd_reminder_create(server: WSServer, client: Client,
+                               message: Message) -> dict[str, Any]:
+    manager = _reminders(server)
+    text = str(message.data.get("text", "")).strip()
+    if not text:
+        raise ProtocolError("text is required")
+    try:
+        reminder = await manager.create(
+            text,
+            when=str(message.data.get("when", "") or "") or None,
+            due_ts=(
+                float(message.data["due_ts"])
+                if message.data.get("due_ts") is not None else None
+            ),
+            repeat=str(message.data.get("repeat", "") or "") or None,
+            interval_s=(
+                int(float(message.data["interval_minutes"]) * 60)
+                if message.data.get("interval_minutes") is not None else None
+            ),
+            time_of_day=str(message.data.get("time_of_day", "") or "") or None,
+            source=f"ui:{client.id}",
+        )
+    except (ValueError, TypeError) as exc:
+        raise ProtocolError(str(exc)) from exc
+    return {"reminder": reminder.to_dict()}
+
+
+async def _cmd_reminder_cancel(server: WSServer, client: Client,
+                               message: Message) -> dict[str, Any]:
+    manager = _reminders(server)
+    reminder_id = str(message.data.get("id", "")).strip()
+    if not reminder_id:
+        raise ProtocolError("id is required")
+    if not await manager.cancel(reminder_id):
+        raise ProtocolError(f"no pending reminder with id {reminder_id!r}")
+    return {"id": reminder_id, "cancelled": True}
+
+
+async def _cmd_reminder_complete(server: WSServer, client: Client,
+                                 message: Message) -> dict[str, Any]:
+    manager = _reminders(server)
+    reminder_id = str(message.data.get("id", "")).strip()
+    if not reminder_id:
+        raise ProtocolError("id is required")
+    if not await manager.complete(reminder_id):
+        raise ProtocolError(f"no pending reminder with id {reminder_id!r}")
+    return {"id": reminder_id, "completed": True}
+
+
+async def _cmd_reminder_snooze(server: WSServer, client: Client,
+                               message: Message) -> dict[str, Any]:
+    manager = _reminders(server)
+    reminder_id = str(message.data.get("id", "")).strip()
+    if not reminder_id:
+        raise ProtocolError("id is required")
+    try:
+        minutes = int(message.data.get("minutes", 5))
+    except (TypeError, ValueError) as exc:
+        raise ProtocolError("minutes must be an integer") from exc
+    reminder = await manager.snooze(reminder_id, minutes)
+    if reminder is None:
+        raise ProtocolError(f"no pending reminder with id {reminder_id!r}")
+    return {"reminder": reminder.to_dict()}
+
+
 async def _cmd_shutdown(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
     if not server.settings.security.allow_remote_shutdown:
         raise PermissionDeniedError("remote shutdown is disabled")
@@ -516,5 +606,10 @@ _COMMANDS = {
     "audio.subscribe": _cmd_audio_subscribe,
     "ui.cursor": _cmd_ui_cursor,
     "state.get": _cmd_subscribe_state,
+    "reminders.list": _cmd_reminders_list,
+    "reminder.create": _cmd_reminder_create,
+    "reminder.cancel": _cmd_reminder_cancel,
+    "reminder.complete": _cmd_reminder_complete,
+    "reminder.snooze": _cmd_reminder_snooze,
     "shutdown": _cmd_shutdown,
 }

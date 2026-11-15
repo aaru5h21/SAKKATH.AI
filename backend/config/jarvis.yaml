@@ -52,6 +52,38 @@ tools:
     firefox: ["firefox.exe"]
     vscode: ["Code.exe"]
 
+  # Computer-control / file / shell / screen-reading tool families. Each can be
+  # switched off independently; doing so unregisters the whole family.
+  computer_control: true     # mouse, keyboard, drag, open_path
+  file_ops: true             # workspace-confined list/read/write/delete
+  shell_commands: true       # allow-listed, confirmation-gated run_command
+  screen_vision: true        # OCR screen reading and click-text tools
+  # run_command may only launch these executables (basename, no shell).
+  command_allowlist:
+    - python
+    - python3
+    - python.exe
+    - node
+    - node.exe
+    - npm
+    - git
+    - where
+    - which
+    - ls
+    - dir
+    - echo
+    - ipconfig
+    - ping
+  max_read_bytes: 200000
+  max_write_bytes: 1000000
+
+reminders:
+  enabled: true
+  path: ""                   # empty → backend/data/reminders.db
+  check_interval_s: 1.0
+  announce: true             # speak/announce due reminders through the HUD
+  max_active: 500
+
 voice:
   enabled: false             # OFF for now — mic/wake/STT/TTS disabled
   sample_rate: 16000
@@ -79,6 +111,11 @@ vision:
   num_hands: 1
   mirror: true
   model_path: ""             # empty → backend/models/hand_landmarker.task
+  # Screen OCR. "auto" tries the built-in Windows OCR engine first, then
+  # pytesseract (Tesseract on PATH), then the optional winocr wheel.
+  ocr_engine: auto           # auto | winrt | winocr | pytesseract | none
+  ocr_language: ""           # BCP-47 tag; empty = Windows user profile languages
+  ocr_timeout_s: 20.0
 
 ui:
   audio_frame_hz: 30.0
