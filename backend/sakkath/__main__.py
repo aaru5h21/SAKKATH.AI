@@ -16,7 +16,7 @@ import json
 import sys
 
 from sakkath.app import SakkathApp, frontend_available
-from sakkath.config import load_settings, redact
+from sakkath.config import RUNTIME_SETTINGS_PATH, load_settings, redact
 from sakkath.errors import ConfigError, SakkathError
 from sakkath.logging_setup import configure, get_logger
 
@@ -54,7 +54,8 @@ def build_overrides(args: argparse.Namespace) -> dict:
 async def run(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        settings = load_settings(args.config, build_overrides(args))
+        settings = load_settings(
+            args.config, build_overrides(args), runtime_path=RUNTIME_SETTINGS_PATH)
     except ConfigError as exc:
         print(f"configuration error: {exc.message}", file=sys.stderr)
         if exc.detail:
@@ -69,11 +70,14 @@ async def run(argv: list[str] | None = None) -> int:
     log = get_logger("main")
 
     if args.list_tools:
+        from sakkath.events.bus import EventBus
         from sakkath.tools import ToolRegistry
         from sakkath.tools.builtin import register_builtin_tools
+        from sakkath.visuals import VisualPresenter, register_visual_tools
 
         registry = ToolRegistry()
-        register_builtin_tools(registry)
+        register_builtin_tools(registry, settings)
+        register_visual_tools(registry, VisualPresenter(EventBus()))
         print(json.dumps(registry.summary(), indent=2))
         return 0
 

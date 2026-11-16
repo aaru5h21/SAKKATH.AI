@@ -174,6 +174,53 @@ class OpenAICompatProvider(LLMProvider):
         assert last is not None
         return last
 
+    async def list_models(self, base_url: str | None = None) -> dict[str, Any]:
+        """Discover model ids from an OpenAI-compatible ``/models`` endpoint."""
+        url = (base_url or self.settings.base_url).strip().rstrip("/")
+        if not url:
+            return {"ok": False, "models": [], "error": "base_url is empty"}
+        key = self._api_key or resolve_secret(self.settings.api_key_env)
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        reuse = self._client is not None and not base_url
+        client = self._client
+        temp: httpx.AsyncClient | None = None
+        if not reuse:
+            temp = httpx.AsyncClient(
+                base_url=url, headers=headers,
+                timeout=httpx.Timeout(20.0, connect=8.0),
+            )
+            client = temp
+        try:
+            response = await client.get("/models")
+        except httpx.HTTPError as exc:
+            return {"ok": False, "models": [], "base_url": url,
+                    "error": f"endpoint unreachable: {exc}"}
+        finally:
+            if temp is not None:
+                await temp.aclose()
+        if response.status_code in {401, 403}:
+            return {"ok": False, "models": [], "base_url": url,
+                    "error": "credentials rejected - check the API key"}
+        if response.status_code >= 400:
+            return {"ok": False, "models": [], "base_url": url,
+                    "error": f"/models returned {response.status_code}"}
+        try:
+            body = response.json()
+        except ValueError:
+            return {"ok": False, "models": [], "base_url": url,
+                    "error": "endpoint did not return JSON"}
+        raw = body.get("data") if isinstance(body, dict) else body
+        if not isinstance(raw, list):
+            return {"ok": False, "models": [], "base_url": url,
+                    "error": "unexpected /models response shape"}
+        models = sorted({
+            str(item.get("id")).strip()
+            for item in raw
+            if isinstance(item, dict) and str(item.get("id") or "").strip()
+        })
+        return {"ok": True, "models": models, "base_url": url,
+                "current": self.settings.model, "count": len(models)}
+
     def describe(self) -> dict[str, Any]:
         return {"provider": self.name, "base_url": self.settings.base_url,
                 "model": self.settings.model}

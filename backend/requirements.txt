@@ -20,6 +20,9 @@ edge-tts>=6.1            # neural TTS (requires ffmpeg on PATH)
 ddgs>=6.0                # web search without an API key
 faster-whisper>=1.0      # local speech-to-text
 webrtcvad>=2.0           # better voice activity detection
+keyring>=24.0            # OS credential store for provider keys/tokens
+pynput>=1.7              # global hotkey fallback on macOS/Linux
+pystray>=0.19            # system tray icon
 
 # optional OCR / desktop-control fallbacks (Windows uses built-in SendInput
 # and the built-in WinRT OCR engine, so neither is required on Windows)

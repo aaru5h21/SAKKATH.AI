@@ -108,6 +108,8 @@ class VoicePipeline:
         self._running = True
         self._subs.append(self.bus.subscribe(Topics.VOICE_SPEAK, self._on_speak,
                                              source="voice"))
+        self._subs.append(self.bus.subscribe(Topics.ASSISTANT_STOP, self._on_stop,
+                                             source="voice"))
         self._task = asyncio.create_task(self._capture_loop(), name="voice-capture")
         log.info("voice pipeline started", extra={
             "stt": self.stt.name, "tts": self.tts.name,
@@ -345,6 +347,11 @@ class VoicePipeline:
         await self.bus.publish(Topics.VOICE_UTTERANCE, {
             "text": wake.text, "follow_up": wake.follow_up,
         }, source="voice")
+
+    async def _on_stop(self, _event: Event) -> None:
+        self.player.cancel()
+        if self.state in {AssistantState.SPEAKING, AssistantState.THINKING}:
+            await self._set_state(AssistantState.IDLE)
 
     # ------------------------------------------------------------- TTS step
     async def _on_speak(self, event: Event) -> None:

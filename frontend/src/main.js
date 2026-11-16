@@ -11,6 +11,9 @@ import { STATE_COLORS } from './core/protocol.js';
 import { AudioReactiveController } from './audio/AudioReactiveController.js';
 import { CursorController } from './hand/CursorController.js';
 import { GestureUIBridge } from './hand/GestureUIBridge.js';
+import { VisualPanel } from './ui/VisualPanel.js';
+import { SettingsPanel } from './ui/SettingsPanel.js';
+import { Onboarding } from './ui/Onboarding.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -18,6 +21,7 @@ const state = new AppState();
 const scene = new SceneManager($('app'), state);
 const audio = new AudioReactiveController();
 const cursor = new CursorController($('handCursor'), $('cursorLabel'));
+const visualPanel = new VisualPanel($('visualPanel'));
 const bus = state.bus;
 
 const bridge = new GestureUIBridge({
@@ -29,6 +33,8 @@ const bridge = new GestureUIBridge({
 });
 
 const ws = new WSClient(bus);
+const settingsPanel = new SettingsPanel(ws, toast);
+const onboarding = new Onboarding(ws, toast);
 
 // ══════════════════════════════════════════════════════════ HUD helpers ══
 
@@ -40,6 +46,47 @@ function toast(text, kind = 'info', ttl = 4200) {
   box.appendChild(el);
   while (box.children.length > 5) box.removeChild(box.firstChild);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ttl);
+}
+
+const TOOL_CATEGORIES = [
+  [/^(move_mouse|click|scroll|drag|type_text|press_keys|control_media)/, 'input', '⌨'],
+  [/^(look_at_screen|find_text_on_screen|click_text_on_screen|screen|capture)/, 'screen', '◉'],
+  [/^(list_files|read_file|write_file|delete_file|make_directory|move_file|copy_file|file)/, 'files', '▤'],
+  [/^(run_command|shell|powershell|cmd)/, 'shell', '>_'],
+  [/^(web_search|search_web|search|lookup)/, 'search', '◎'],
+  [/^(remember|recall|forget|memory)/, 'memory', '◈'],
+  [/^(reminder|set_reminder|list_reminders)/, 'reminders', '⏱'],
+  [/^(open_application|open_url|open_path|launch|website)/, 'launch', '↗'],
+  [/^(show_visual|clear_visual|annotate|highlight|visual)/, 'visual', '◇'],
+];
+
+let _toolActivityTimer = 0;
+
+function toolActivityMeta(name) {
+  const tool = String(name || 'tool');
+  for (const [pattern, category, icon] of TOOL_CATEGORIES) {
+    if (pattern.test(tool)) return { category, icon };
+  }
+  return { category: 'tool', icon: '◈' };
+}
+
+function showToolActivity(data) {
+  const el = $('toolActivity');
+  if (!el) return;
+  const status = String(data?.status || 'running');
+  const { category, icon } = toolActivityMeta(data?.tool);
+  const terminal = status === 'ok' || status === 'failed' || status === 'denied';
+  clearTimeout(_toolActivityTimer);
+  el.dataset.category = category;
+  el.querySelector('.tool-icon').textContent = icon;
+  el.querySelector('.tool-name').textContent = data?.tool || 'tool';
+  el.querySelector('.tool-state').textContent = status === 'running' ? 'RUNNING'
+    : status === 'ok' ? 'DONE' : status.toUpperCase();
+  el.classList.add('show');
+  el.classList.toggle('ok', status === 'ok');
+  el.classList.toggle('failed', status === 'failed' || status === 'denied');
+  _toolActivityTimer = setTimeout(() => el.classList.remove('show'),
+    terminal ? 2400 : 60000);
 }
 
 const STATE_PHRASE = {
@@ -254,7 +301,8 @@ bus.subscribe('tool.pending', (_t, d) => {
 
 bus.subscribe('tool.status', (_t, d) => {
   if (!d || d.initiated_by === 'system') return;
-  state.setToolStatus(d.call_id || d.callId || '—', d);
+  state.setToolStatus(d.call_id || d.callId || '-', d);
+  showToolActivity(d);
   if (d.status === 'ok' || d.status === 'failed' || d.status === 'denied') {
     if (d.call_id && d.call_id === state.pendingConfirm?.call_id) {
       state.clearPendingConfirm();
@@ -390,6 +438,27 @@ bus.subscribe('chat.response', (_t, d) => {
 
 bus.subscribe('ui.toast', (_t, d) => { if (d?.text) toast(d.text, d.kind || 'info'); });
 
+bus.subscribe('ui.visual', (_t, d) => visualPanel.show(d));
+
+bus.subscribe('ui.toggle_visible', (_t, d) => {
+  if (d?.force === 'hide' || d?.force === 'show') {
+    setInterfaceHidden(d.force === 'hide');
+  } else if (typeof d?.visible === 'boolean') {
+    setInterfaceHidden(!d.visible);
+  } else {
+    setInterfaceHidden(!document.body.classList.contains('interface-hidden'));
+  }
+});
+
+bus.subscribe('update.status', (_t, d) => {
+  if (d?.update_available) toast('A Sakkath update is available', 'info', 7000);
+});
+
+function setInterfaceHidden(hidden) {
+  document.body.classList.toggle('interface-hidden', hidden);
+  if (hidden) settingsPanel.hide();
+}
+
 // ═════════════════════════════════════════════════════════ HUD actions ══
 
 function submitChat() {
@@ -402,6 +471,26 @@ function submitChat() {
 }
 
 $('chatBar').addEventListener('submit', (e) => { e.preventDefault(); submitChat(); });
+
+$('btnArea').addEventListener('click', async () => {
+  try {
+    await ws.request('screen.ask_area', {}, 15000);
+    toast('drag a rectangle on screen to capture context', 'info', 6000);
+  } catch (err) {
+    toast(`area capture failed - ${err.message}`, 'error');
+  }
+});
+
+$('btnStop').addEventListener('click', async () => {
+  try {
+    await ws.request('assistant.stop', {}, 10000);
+    toast('stopped', 'info');
+  } catch (err) {
+    toast(`stop failed - ${err.message}`, 'error');
+  }
+});
+
+$('btnRestoreHud').addEventListener('click', () => setInterfaceHidden(false));
 
 $('btnVoice').addEventListener('click', async () => {
   const btn = $('btnVoice');
@@ -503,6 +592,7 @@ function boot() {
     } catch (_err) { /* telemetry is best-effort */ }
     await refreshReminders();
     toast('SAKKATH online', 'ok');
+    onboarding.maybeShow();
   }).catch((err) => {
     toast(`connection failed · ${err.message}`, 'error', 8000);
   });

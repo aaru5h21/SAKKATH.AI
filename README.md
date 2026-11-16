@@ -39,7 +39,22 @@ without touching the rest. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full
 - **Screen reading (OCR)** - read visible text or locate/click a phrase using the
   built-in Windows OCR engine (fallbacks: Tesseract, `winocr`). Always
   confirmation-gated.
-- **Graceful degradation** — optional capabilities (voice, vision, search, neural TTS)
+- **Visual explanations** - the assistant can present structured cards, steps,
+  timelines, bar charts, tables, side-by-side comparisons, flow diagrams,
+  interactive multiple-choice quizzes and images in the HUD instead of long text.
+  Content is normalized server-side and rendered as text, SVG or restricted
+  `http(s)` images, never HTML.
+- **Cursor quick ask** - `Ctrl+Shift+Space` opens a small prompt next to the mouse
+  pointer from anywhere, so a question can be asked without bringing the HUD
+  forward. Also available from the tray menu.
+- **Tool activity HUD** - every tool call shows a category-specific animated
+  indicator (input, screen, files, shell, search, memory, reminders, launch,
+  visuals) with running/done/failed states.
+- **Guided first run** - a three-step onboarding wizard helps store a provider key,
+  discover local/remote models, pick a model and choose voice/companion defaults.
+- **Model discovery** - Settings can query any OpenAI-compatible `/models`
+  endpoint (Ollama, LM Studio, vLLM, OpenAI) and populate a model picker.
+- **Graceful degradation** �?" optional capabilities (voice, vision, search, neural TTS)
   are imported lazily; if a dependency or device is missing, the rest still runs.
 
 ## Tech stack
@@ -125,6 +140,12 @@ npm test          # node --test
 - **CAM** — toggles the camera and hand tracking. Show a hand to move the cursor;
   pinch to click, swipe to switch panels.
 - **Confirmations** — high-risk tool calls pop a confirmation card; approve or deny.
+- **First run** — the onboarding wizard opens automatically until completed or
+  skipped. Clear the `sakkath.onboarded.v1` localStorage key to see it again.
+- **Global hotkeys** — `Ctrl+Alt+Space` push-to-talk, `Ctrl+Shift+Space` quick ask
+  at the cursor, `Ctrl+Alt+A` ask about a screen area, `Ctrl+Alt+X` stop,
+  `Ctrl+Alt+S` show/hide the interface, `Ctrl+Alt+C` toggle the companion.
+  Bindings are editable in `ui.hotkeys` and require a restart.
 
 ## Configuration
 
@@ -202,7 +223,7 @@ run → structured result`.
 
 Core: `open_application`, `open_website`, `search_web`, `take_screenshot`,
 `get_system_information`, `control_media`, `move_mouse`, `click`, `scroll`,
-`type_text`, `press_keys`, `drag`, `open_path`.
+`type_text`, `press_keys`, `drag`, `open_path`, `show_visual`, `clear_visual`.
 
 File, shell and screen families: `list_files`, `read_file`, `write_file`,
 `delete_file`, `make_directory`, `run_command`, `look_at_screen`,

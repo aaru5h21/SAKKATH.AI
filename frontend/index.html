@@ -135,6 +135,204 @@
     }
     .reminder-actions button:hover { color: var(--text); border-color: var(--cyan); }
     #reminderEmpty { color: var(--muted); font-size: 11px; padding: 8px 2px; }
+    #visualPanel {
+      position: fixed; top: 74px; left: 22px; z-index: 21;
+      width: min(430px, 90vw); max-height: min(70vh, 640px);
+      display: none; flex-direction: column;
+      border: 1px solid var(--line); background: rgba(3, 12, 20, 0.94);
+      border-radius: 4px; box-shadow: 0 0 46px rgba(77, 227, 255, 0.12);
+      animation: visual-in 0.24s ease-out;
+    }
+    #visualPanel.show { display: flex; }
+    @keyframes visual-in {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .visual-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px 0; letter-spacing: 0.2em; font-size: 10px;
+    }
+    #visualKind { color: var(--cyan); text-transform: uppercase; }
+    .visual-head button {
+      background: transparent; border: 0; color: var(--muted);
+      font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px;
+    }
+    .visual-head button:hover { color: var(--text); }
+    #visualBody {
+      overflow-y: auto; padding: 8px 16px 16px; scrollbar-width: thin;
+    }
+    .visual-title { font-size: 19px; line-height: 1.2; letter-spacing: 0.03em; }
+    .visual-subtitle { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .visual-text { margin-top: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+    .visual-caption { margin-top: 12px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+    .visual-bullets { margin: 12px 0 0; padding-left: 16px; }
+    .visual-bullets li { margin: 0 0 7px; font-size: 12px; line-height: 1.45; }
+    .visual-steps { display: flex; flex-direction: column; gap: 9px; margin-top: 13px; }
+    .visual-step { display: flex; gap: 10px; align-items: flex-start; }
+    .visual-step-num {
+      flex: 0 0 auto; width: 21px; height: 21px; border: 1px solid var(--cyan);
+      border-radius: 50%; color: var(--cyan); font-size: 10px;
+      display: grid; place-items: center;
+    }
+    .visual-step-title { font-size: 12px; line-height: 1.35; }
+    .visual-step-text { color: var(--muted); font-size: 11px; line-height: 1.4; margin-top: 2px; }
+    .visual-events { display: flex; flex-direction: column; gap: 0; margin-top: 12px; }
+    .visual-event {
+      position: relative; padding: 0 0 12px 17px;
+      border-left: 1px solid var(--line); margin-left: 4px;
+    }
+    .visual-event:last-child { border-left-color: transparent; padding-bottom: 0; }
+    .visual-event::before {
+      content: ""; position: absolute; left: -3px; top: 3px;
+      width: 5px; height: 5px; border-radius: 50%; background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan-dim);
+    }
+    .visual-event-when { color: var(--cyan); font-size: 10px; letter-spacing: 0.08em; }
+    .visual-event-text { font-size: 11px; line-height: 1.4; margin-top: 2px; }
+    .visual-bars { display: flex; flex-direction: column; gap: 8px; margin-top: 13px; }
+    .visual-bar-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+    .visual-bar-label { font-size: 11px; line-height: 1.3; }
+    .visual-bar-value { color: var(--cyan); font-size: 10px; }
+    .visual-bar-track {
+      grid-column: 1 / -1; height: 5px; background: rgba(77, 227, 255, 0.09);
+      border-radius: 3px; overflow: hidden;
+    }
+    .visual-bar-fill {
+      height: 100%; min-width: 2px; background: var(--cyan);
+      box-shadow: 0 0 9px var(--cyan-dim); transition: width 0.35s ease-out;
+    }
+    .visual-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 10px; }
+    .visual-table th {
+      text-align: left; color: var(--cyan); font-weight: 500; letter-spacing: 0.06em;
+      border-bottom: 1px solid var(--line); padding: 5px 6px;
+    }
+    .visual-table td { padding: 5px 6px; border-bottom: 1px solid rgba(77, 227, 255, 0.08); }
+    .visual-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
+    .visual-compare-col {
+      border: 1px solid var(--line); background: rgba(77, 227, 255, 0.04); padding: 9px 10px;
+    }
+    .visual-compare-title { color: var(--cyan); font-size: 10px; letter-spacing: 0.09em; }
+    .visual-compare-items { margin: 7px 0 0; padding-left: 14px; }
+    .visual-compare-items li { font-size: 10px; line-height: 1.4; margin-bottom: 5px; }
+    .visual-formula {
+      margin-top: 14px; padding: 13px 11px; border: 1px solid var(--line);
+      background: rgba(77, 227, 255, 0.05); color: #b9f3ff;
+      font-size: 16px; line-height: 1.45; text-align: center; overflow-wrap: anywhere;
+    }
+    .visual-diagram-scroll { margin-top: 12px; overflow-x: auto; padding-bottom: 4px; }
+    .visual-diagram { display: block; max-width: none; }
+    .visual-diagram-edge {
+      fill: none; stroke: rgba(77, 227, 255, 0.48); stroke-width: 1.4;
+    }
+    .visual-diagram-arrow path { fill: var(--cyan); }
+    .visual-diagram-edge-label {
+      fill: var(--cyan); font-size: 9px; letter-spacing: 0.04em;
+      paint-order: stroke; stroke: #030c14; stroke-width: 4px; stroke-linejoin: round;
+    }
+    .visual-diagram-node rect {
+      fill: rgba(77, 227, 255, 0.06); stroke: rgba(77, 227, 255, 0.38);
+    }
+    .visual-diagram-node-body {
+      display: flex; flex-direction: column; justify-content: center; gap: 3px;
+      height: 100%; overflow: hidden;
+    }
+    .visual-diagram-node-title { font-size: 11px; line-height: 1.25; color: var(--text); }
+    .visual-diagram-node-text { font-size: 9px; line-height: 1.3; color: var(--muted); }
+    .visual-quiz { margin-top: 13px; display: flex; flex-direction: column; gap: 10px; }
+    .visual-quiz-question { font-size: 13px; line-height: 1.45; }
+    .visual-quiz-options { display: flex; flex-direction: column; gap: 6px; }
+    .visual-quiz-option {
+      text-align: left; background: rgba(77, 227, 255, 0.05);
+      border: 1px solid var(--line); color: var(--text); padding: 8px 10px;
+      border-radius: 3px; cursor: pointer; font: inherit; font-size: 11px;
+      line-height: 1.4; transition: border-color 0.15s, background 0.15s;
+    }
+    .visual-quiz-option:hover:not(:disabled) { border-color: var(--cyan); }
+    .visual-quiz-option:disabled { cursor: default; }
+    .visual-quiz-option.ok {
+      border-color: #5cffb1; background: rgba(92, 255, 177, 0.11); color: #c8ffe5;
+    }
+    .visual-quiz-option.bad {
+      border-color: #ff4d6d; background: rgba(255, 77, 109, 0.10); color: #ffc5cf;
+    }
+    .visual-quiz-status { font-size: 10px; letter-spacing: 0.16em; min-height: 1em; }
+    .visual-quiz-status.ok { color: #5cffb1; }
+    .visual-quiz-status.bad { color: #ff8ea0; }
+    .visual-quiz-explanation {
+      margin-top: 7px; color: var(--muted); font-size: 11px;
+      line-height: 1.45; letter-spacing: 0.01em;
+    }
+    .visual-quiz-retry {
+      align-self: flex-start; background: transparent; border: 1px solid var(--line);
+      color: var(--cyan); padding: 5px 9px; border-radius: 3px; cursor: pointer;
+      font: inherit; font-size: 10px; letter-spacing: 0.12em;
+    }
+    .visual-quiz-retry:hover { border-color: var(--cyan); }
+    .visual-image { margin: 13px 0 0; }
+    .visual-image img {
+      display: block; width: 100%; height: auto; max-height: 340px;
+      object-fit: contain; border: 1px solid var(--line); border-radius: 3px;
+      background: rgba(0, 0, 0, 0.3);
+    }
+    .visual-image.failed {
+      border: 1px dashed var(--line); padding: 18px; text-align: center;
+    }
+    .visual-image-error { color: var(--muted); font-size: 10px; letter-spacing: 0.14em; }
+    .visual-credit { margin-top: 3px; color: rgba(116, 152, 168, 0.7); }
+    #toolActivity {
+      position: fixed; top: 78px; left: 50%; z-index: 19;
+      transform: translateX(-50%); display: none; align-items: center; gap: 8px;
+      padding: 7px 12px; border: 1px solid var(--line);
+      background: rgba(3, 12, 20, 0.88); border-radius: 3px;
+      color: var(--muted); font-size: 10px; letter-spacing: 0.12em;
+      pointer-events: none;
+    }
+    #toolActivity.show { display: flex; }
+    #toolActivity .tool-icon {
+      color: var(--cyan); font-size: 14px; line-height: 1; display: inline-block;
+    }
+    #toolActivity .tool-name { color: var(--text); }
+    #toolActivity.ok .tool-icon { color: #5cffb1; }
+    #toolActivity.failed { border-color: rgba(255, 77, 109, 0.5); }
+    #toolActivity.failed .tool-icon { color: #ff6f85; }
+    #toolActivity[data-category="input"] .tool-icon { animation: tool-blink 0.85s steps(2, end) infinite; }
+    #toolActivity[data-category="screen"] .tool-icon { animation: tool-scan 1.1s ease-in-out infinite; }
+    #toolActivity[data-category="files"] .tool-icon { animation: tool-swap 1.2s ease-in-out infinite; }
+    #toolActivity[data-category="shell"] .tool-icon { animation: tool-blink 0.5s steps(2, end) infinite; }
+    #toolActivity[data-category="search"] .tool-icon { animation: tool-orbit 1.4s linear infinite; }
+    #toolActivity[data-category="memory"] .tool-icon { animation: tool-pulse 1.1s ease-in-out infinite; }
+    #toolActivity[data-category="reminders"] .tool-icon { animation: tool-bell 1s ease-in-out infinite; }
+    #toolActivity[data-category="launch"] .tool-icon { animation: tool-rise 1.2s ease-out infinite; }
+    #toolActivity[data-category="visual"] .tool-icon { animation: tool-scan 1.4s ease-in-out infinite; }
+    #toolActivity.ok .tool-icon, #toolActivity.failed .tool-icon { animation: none; }
+    @keyframes tool-pulse {
+      0%, 100% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+    @keyframes tool-scan {
+      0%, 100% { transform: translateY(-1px); opacity: 0.6; }
+      50% { transform: translateY(2px); opacity: 1; }
+    }
+    @keyframes tool-blink { 50% { opacity: 0.18; } }
+    @keyframes tool-swap {
+      0%, 100% { transform: translateY(0); }
+      45% { transform: translateY(-2px); }
+      55% { transform: translateY(2px); }
+    }
+    @keyframes tool-orbit {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes tool-bell {
+      0%, 100% { transform: rotate(0deg); }
+      30% { transform: rotate(-12deg); }
+      60% { transform: rotate(12deg); }
+    }
+    @keyframes tool-rise {
+      0% { transform: translateY(2px); opacity: 0.5; }
+      70% { transform: translateY(-3px); opacity: 1; }
+      100% { transform: translateY(0); opacity: 0.8; }
+    }
     #handCursor {
       position: fixed; width: 17px; height: 17px; margin: -8px 0 0 -8px; border-radius: 50%;
       border: 1px solid var(--cyan); box-shadow: 0 0 15px var(--cyan-dim);
@@ -148,11 +346,159 @@
       transition: opacity 0.15s;
     }
     #cursorLabel.visible { opacity: 1; }
+    #settingsPanel {
+      position: fixed; top: 74px; right: 22px; z-index: 25;
+      width: min(470px, 92vw); max-height: calc(100vh - 110px);
+      display: none; flex-direction: column;
+      border: 1px solid var(--line); background: rgba(3, 12, 20, 0.96);
+      border-radius: 4px; box-shadow: 0 0 42px rgba(77, 227, 255, 0.12);
+      color: var(--text); font-size: 12px;
+    }
+    #settingsPanel.show { display: flex; }
+    .settings-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; border-bottom: 1px solid var(--line);
+      letter-spacing: 0.2em; font-size: 11px; color: var(--cyan);
+    }
+    .settings-head button {
+      background: transparent; border: 0; color: var(--muted);
+      font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px;
+    }
+    .settings-head button:hover { color: var(--text); }
+    .settings-scroll { overflow-y: auto; padding: 4px 14px 16px; }
+    .settings-section { padding: 13px 0; border-bottom: 1px solid rgba(77, 227, 255, 0.10); }
+    .settings-section:last-child { border-bottom: 0; }
+    .settings-section h3 {
+      margin: 0 0 10px; font-size: 10px; letter-spacing: 0.18em;
+      color: var(--cyan); font-weight: 500;
+    }
+    .field {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 5px 0; color: var(--muted);
+    }
+    .field select, .field input[type="text"], .field input[type="number"],
+    .field input[type="password"] {
+      width: 52%; background: rgba(0, 0, 0, 0.32); border: 1px solid var(--line);
+      color: var(--text); padding: 6px 7px; border-radius: 3px; outline: 0;
+      font: inherit;
+    }
+    .field input[type="checkbox"] { accent-color: var(--cyan); width: 16px; height: 16px; }
+    #settingsPanel button {
+      background: rgba(77, 227, 255, 0.10); border: 1px solid var(--line);
+      color: var(--cyan); padding: 6px 10px; border-radius: 3px; cursor: pointer;
+      letter-spacing: 0.10em; font: inherit; font-size: 11px;
+    }
+    #settingsPanel button:hover { border-color: var(--cyan); color: var(--text); }
+    #settingsPanel button:disabled { opacity: 0.45; cursor: default; }
+    .settings-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .settings-hint { color: var(--muted); font-size: 11px; line-height: 1.4; margin-top: 6px; }
+    .settings-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .settings-row select, .settings-row input {
+      flex: 1 1 120px; min-width: 0; background: rgba(0, 0, 0, 0.32);
+      border: 1px solid var(--line); color: var(--text); padding: 6px 7px;
+      border-radius: 3px; outline: 0; font: inherit;
+    }
+    .settings-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; max-height: 220px; overflow-y: auto; }
+    .settings-item {
+      border-left: 2px solid var(--line); padding: 6px 8px;
+      background: rgba(0, 0, 0, 0.20); color: var(--text);
+      font-size: 11px; line-height: 1.4; overflow-wrap: anywhere;
+    }
+    .settings-item small { display: block; color: var(--muted); letter-spacing: 0.05em; margin-top: 2px; }
+    .settings-item button { float: right; padding: 2px 6px; font-size: 10px; }
+    #btnRestoreHud {
+      position: fixed; left: 22px; bottom: 22px; z-index: 60; display: none;
+      background: rgba(3, 12, 20, 0.94); border: 1px solid var(--cyan);
+      color: var(--cyan); padding: 9px 13px; border-radius: 3px; cursor: pointer;
+      letter-spacing: 0.14em; font: inherit; font-size: 11px;
+    }
+    #onboarding {
+      position: fixed; inset: 0; z-index: 90; display: none;
+      place-items: center; padding: 20px;
+      background: rgba(1, 4, 8, 0.74); backdrop-filter: blur(4px);
+    }
+    #onboarding.show { display: grid; }
+    .onboarding-card {
+      width: min(560px, 94vw); max-height: calc(100vh - 40px); overflow-y: auto;
+      border: 1px solid rgba(77, 227, 255, 0.34); border-radius: 5px;
+      background: rgba(3, 12, 20, 0.98); color: var(--text);
+      box-shadow: 0 0 80px rgba(77, 227, 255, 0.16); padding: 18px 20px 16px;
+      scrollbar-width: thin;
+    }
+    .onboarding-head {
+      display: flex; justify-content: space-between; align-items: center;
+      color: var(--cyan); letter-spacing: 0.22em; font-size: 11px;
+    }
+    #onboarding .onboarding-head button {
+      background: transparent; border: 1px solid var(--line); color: var(--muted);
+      padding: 4px 8px; border-radius: 3px; font: inherit; font-size: 9px;
+      letter-spacing: 0.14em; cursor: pointer;
+    }
+    #onboarding .onboarding-head button:hover { color: var(--text); border-color: var(--cyan); }
+    .onboarding-dots { display: flex; gap: 6px; margin: 13px 0 16px; }
+    .onboarding-dots span {
+      height: 2px; flex: 1; background: rgba(77, 227, 255, 0.16);
+      transition: background 0.2s;
+    }
+    .onboarding-dots span.done { background: rgba(77, 227, 255, 0.55); }
+    .onboarding-dots span.active { background: var(--cyan); box-shadow: 0 0 10px var(--cyan-dim); }
+    .onboarding-step { display: none; }
+    .onboarding-step.active { display: block; animation: visual-in 0.2s ease-out; }
+    .onboarding-step h2 {
+      margin: 0 0 7px; font-size: 19px; letter-spacing: 0.12em; font-weight: 500;
+    }
+    .onboarding-step p {
+      margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5;
+    }
+    .onboarding-row { display: flex; gap: 8px; margin: 8px 0 10px; }
+    #onboarding button {
+      background: rgba(77, 227, 255, 0.10); border: 1px solid var(--line);
+      color: var(--cyan); padding: 7px 11px; border-radius: 3px; cursor: pointer;
+      font: inherit; font-size: 10px; letter-spacing: 0.12em;
+    }
+    #onboarding button:hover { border-color: var(--cyan); color: var(--text); }
+    #onboarding button:disabled { opacity: 0.4; cursor: default; }
+    #btnOnboardNext {
+      background: var(--cyan); color: #06151b; border-color: var(--cyan);
+      min-width: 110px;
+    }
+    #btnOnboardNext:hover { color: #06151b; }
+    .onboarding-actions {
+      display: flex; justify-content: space-between; gap: 8px;
+      margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--line);
+    }
+    .onboarding-shortcuts {
+      list-style: none; margin: 0 0 10px; padding: 0;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .onboarding-shortcuts li {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 7px 9px; border-left: 2px solid var(--line);
+      background: rgba(77, 227, 255, 0.04); font-size: 11px;
+    }
+    .onboarding-shortcuts span { color: var(--muted); font-size: 10px; }
+    kbd {
+      display: inline-block; padding: 2px 5px; margin-right: 2px;
+      border: 1px solid var(--line); border-radius: 2px; background: rgba(0, 0, 0, 0.3);
+      color: var(--cyan); font: inherit; font-size: 9px;
+    }
+    body.interface-hidden #app { opacity: 0; pointer-events: none; }
+    body.interface-hidden #hud,
+    body.interface-hidden #visualPanel,
+    body.interface-hidden #reminderPanel,
+    body.interface-hidden #settingsPanel,
+    body.interface-hidden #toasts,
+    body.interface-hidden #toolActivity,
+    body.interface-hidden #handCursor,
+    body.interface-hidden #cursorLabel { display: none !important; }
+    body.interface-hidden #btnRestoreHud { display: block; }
     @media (max-width: 720px) {
       #hud { padding: 14px; }
       .bottom { flex-direction: column; align-items: stretch; }
       #chatBar { width: 100%; }
       #toasts { bottom: 150px; right: 14px; }
+      #visualPanel { top: 62px; left: 14px; width: calc(100vw - 28px); max-height: 52vh; }
+      #settingsPanel { top: 62px; right: 14px; width: calc(100vw - 28px); max-height: calc(100vh - 90px); }
     }
   </style>
   <script type="importmap">
@@ -170,9 +516,12 @@
     <header class="topbar">
       <div class="brand">SAKKATH // MARK-01<small>personal AI assistant</small></div>
       <div class="controls">
+        <button id="btnArea" class="chip" type="button">AREA</button>
+        <button id="btnStop" class="chip" type="button">STOP</button>
         <button id="btnReminders" class="chip" type="button">REMINDERS</button>
         <button id="btnVoice" class="chip none" type="button">MIC OFF</button>
         <button id="btnCam" class="chip none" type="button">CAM OFF</button>
+        <button id="btnSettings" class="chip" type="button">SETTINGS</button>
       </div>
     </header>
     <section id="coreReadout" aria-live="polite">
@@ -195,6 +544,18 @@
       </form>
     </footer>
   </div>
+  <div id="toolActivity" aria-live="polite">
+    <span class="tool-icon">◈</span>
+    <span class="tool-name"></span>
+    <span class="tool-state"></span>
+  </div>
+  <aside id="visualPanel" aria-label="Visual explanation" aria-live="polite">
+    <div class="visual-head">
+      <span id="visualKind">VISUAL</span>
+      <button id="btnVisualClose" type="button" aria-label="Close visual">&times;</button>
+    </div>
+    <div id="visualBody"></div>
+  </aside>
   <aside id="reminderPanel" aria-label="Reminders">
     <div class="reminder-head">
       <span>REMINDERS</span>
@@ -211,6 +572,225 @@
     <div id="reminderList"></div>
     <div id="reminderEmpty">No pending reminders.</div>
   </aside>
+  <aside id="settingsPanel" aria-label="Settings" aria-hidden="true">
+    <div class="settings-head">
+      <span>SETTINGS</span>
+      <button id="btnSettingsClose" type="button" aria-label="Close settings">&times;</button>
+    </div>
+    <div class="settings-scroll">
+      <section class="settings-section">
+        <h3>DESKTOP &amp; INTERFACE</h3>
+        <label class="field"><span>Companion overlay</span>
+          <input type="checkbox" data-setting="ui.companion.enabled"></label>
+        <label class="field"><span>Companion character</span>
+          <select data-setting="ui.companion.character">
+            <option value="orb">Orb</option>
+            <option value="reticle">Reticle</option>
+            <option value="hex">Hex</option>
+          </select></label>
+        <label class="field"><span>Companion size</span>
+          <select data-setting="ui.companion.size">
+            <option value="small">Small</option>
+            <option value="medium">Medium</option>
+            <option value="large">Large</option>
+          </select></label>
+        <label class="field"><span>Screen-edge offset (px)</span>
+          <input type="number" min="0" max="160" data-setting="ui.companion.offset_px"></label>
+        <label class="field"><span>Hide from screen capture</span>
+          <input type="checkbox" data-setting="ui.exclude_from_capture"></label>
+        <label class="field"><span>Area selection</span>
+          <select data-setting="ui.area_selection_mode">
+            <option value="rectangle">Rectangle</option>
+            <option value="freehand">Freehand</option>
+          </select></label>
+        <label class="field"><span>Tray icon</span>
+          <input type="checkbox" data-setting="ui.tray.enabled"></label>
+        <label class="field"><span>Global hotkeys</span>
+          <input type="checkbox" data-setting="ui.hotkeys.enabled"></label>
+        <label class="field"><span>Launch at login</span>
+          <input type="checkbox" data-setting="ui.launch_at_login"></label>
+        <label class="field"><span>Automatic update checks</span>
+          <input type="checkbox" data-setting="ui.auto_update"></label>
+        <label class="field"><span>Auto-confirm below risk</span>
+          <input type="number" min="0" max="100" data-setting="security.auto_confirm_below_risk"></label>
+        <div class="settings-actions">
+          <button id="btnSettingsSave" type="button">APPLY CHANGES</button>
+          <span id="settingsStatus" role="status"></span>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>MODEL</h3>
+        <label class="field"><span>API base URL</span>
+          <input type="text" data-setting="llm.base_url" placeholder="http://127.0.0.1:11434/v1"></label>
+        <label class="field"><span>Model</span>
+          <select id="modelSelect" data-setting="llm.model">
+            <option value="">Detect models...</option>
+          </select></label>
+        <div class="settings-row">
+          <button id="btnModelsDetect" type="button">DETECT MODELS</button>
+          <button id="btnModelSave" type="button">APPLY MODEL</button>
+        </div>
+        <div id="modelStatus" class="settings-hint" role="status">
+          Works with Ollama, LM Studio, vLLM and OpenAI-compatible endpoints.
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>VOICE</h3>
+        <label class="field"><span>Voice enabled</span>
+          <input type="checkbox" data-setting="voice.enabled"></label>
+        <label class="field"><span>Speech recognition</span>
+          <select data-setting="voice.stt_provider">
+            <option value="openai_whisper">OpenAI Whisper</option>
+            <option value="faster_whisper">Local faster-whisper</option>
+            <option value="openai_compat">OpenAI-compatible</option>
+          </select></label>
+        <label class="field"><span>Local Whisper model</span>
+          <input type="text" data-setting="voice.faster_whisper_model" placeholder="base.en"></label>
+        <label class="field"><span>Speech output</span>
+          <select data-setting="voice.tts_provider">
+            <option value="pyttsx3">System (pyttsx3)</option>
+            <option value="edge_tts">Edge neural</option>
+            <option value="fish_audio">Fish Audio</option>
+            <option value="gemini_tts">Gemini TTS</option>
+          </select></label>
+        <label class="field"><span>Voice name / ID</span>
+          <input type="text" data-setting="voice.tts_voice" placeholder="en-US-GuyNeural"></label>
+        <label class="field"><span>Speech rate</span>
+          <input type="text" data-setting="voice.tts_rate" placeholder="+0%"></label>
+        <div class="settings-actions">
+          <button id="btnVoiceSettingsSave" type="button">APPLY VOICE</button>
+          <span id="voiceSettingsStatus" role="status"></span>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>PROVIDERS</h3>
+        <div id="authStatus" class="settings-list"></div>
+        <form id="authForm" autocomplete="off">
+          <div class="settings-row">
+            <select id="authProvider" aria-label="Provider">
+              <option value="hackclub">Hack Club AI</option>
+              <option value="openai">OpenAI</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="gemini">Gemini</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="nvidia">NVIDIA NIM</option>
+              <option value="fish_audio">Fish Audio</option>
+            </select>
+            <input id="authKey" type="password" placeholder="API key" autocomplete="new-password">
+            <button type="submit">SAVE</button>
+          </div>
+        </form>
+        <div class="settings-row">
+          <button id="btnAuthDelete" type="button">DELETE KEY</button>
+          <button id="btnOauthStart" type="button">SIGN IN (OAUTH)</button>
+          <button id="btnOauthPoll" type="button" disabled>CHECK SIGN-IN</button>
+        </div>
+        <div id="authOauthStatus" class="settings-hint"></div>
+        <div id="authMessage" class="settings-hint" role="status"></div>
+      </section>
+
+      <section class="settings-section">
+        <h3>MEMORY</h3>
+        <div id="memoryStats" class="settings-hint">Loading...</div>
+        <form id="memorySearchForm" autocomplete="off">
+          <div class="settings-row">
+            <input id="memoryQuery" type="text" placeholder="Search memory" maxlength="200">
+            <button type="submit">SEARCH</button>
+            <button id="btnMemoryReset" type="button">CLEAR SEARCH</button>
+          </div>
+        </form>
+        <div id="memoryResults" class="settings-list"></div>
+      </section>
+
+      <section class="settings-section">
+        <h3>UPDATES</h3>
+        <div id="updateStatus" class="settings-hint">Not checked yet.</div>
+        <div class="settings-row">
+          <button id="btnUpdateCheck" type="button">CHECK</button>
+          <button id="btnUpdateApply" type="button">APPLY UPDATE</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+  <button id="btnRestoreHud" type="button" aria-label="Show interface">SHOW INTERFACE</button>
+  <div id="onboarding" aria-hidden="true">
+    <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+      <div class="onboarding-head">
+        <span id="onboardingTitle">SAKKATH // FIRST RUN</span>
+        <button id="btnOnboardSkip" type="button">SKIP</button>
+      </div>
+      <div class="onboarding-dots" aria-hidden="true">
+        <span data-onboarding-dot></span>
+        <span data-onboarding-dot></span>
+        <span data-onboarding-dot></span>
+      </div>
+      <div class="onboarding-body">
+        <section class="onboarding-step" data-onboarding-step>
+          <h2>CONNECT A MODEL</h2>
+          <p>Use a local OpenAI-compatible server (Ollama, LM Studio) or a cloud provider key.</p>
+          <label class="field"><span>Provider key</span>
+            <select id="obProvider">
+              <option value="hackclub">Hack Club AI</option>
+              <option value="openai">OpenAI</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="nvidia">NVIDIA</option>
+            </select></label>
+          <label class="field"><span>API key</span>
+            <input id="obKey" type="password" placeholder="paste key (stored in OS keyring)"></label>
+          <div class="onboarding-row">
+            <button id="btnOnboardKey" type="button">STORE KEY</button>
+          </div>
+          <label class="field"><span>API base URL</span>
+            <input id="obBaseUrl" type="text" placeholder="http://127.0.0.1:11434/v1"></label>
+          <label class="field"><span>Model</span>
+            <select id="obModel"><option value="">Detect models...</option></select></label>
+          <div class="onboarding-row">
+            <button id="btnOnboardDetect" type="button">DETECT MODELS</button>
+          </div>
+          <div id="obStatus" class="settings-hint" role="status">
+            Local endpoints need no key. Cloud keys are stored in the OS keyring.
+          </div>
+        </section>
+        <section class="onboarding-step" data-onboarding-step>
+          <h2>VOICE &amp; COMPANION</h2>
+          <p>Enable spoken replies and the screen-edge companion. You can change this later.</p>
+          <label class="field"><span>Voice input and output</span>
+            <input id="obVoice" type="checkbox"></label>
+          <label class="field"><span>Desktop companion</span>
+            <input id="obCompanion" type="checkbox"></label>
+          <label class="field"><span>Companion character</span>
+            <select id="obCharacter">
+              <option value="orb">Orb</option>
+              <option value="reticle">Reticle</option>
+              <option value="hex">Hex</option>
+            </select></label>
+          <div id="obVoiceStatus" class="settings-hint" role="status">
+            Voice changes may need a restart before the microphone pipeline loads.
+          </div>
+        </section>
+        <section class="onboarding-step" data-onboarding-step>
+          <h2>READY</h2>
+          <p>SAKKATH is configured. These shortcuts work anywhere:</p>
+          <ul class="onboarding-shortcuts">
+            <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd><span>push to talk</span></li>
+            <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd><span>quick ask at the cursor</span></li>
+            <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd><span>ask about a screen area</span></li>
+            <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd><span>stop speaking or acting</span></li>
+          </ul>
+          <p class="settings-hint">Open SETTINGS any time for providers, models, voice and memory.</p>
+        </section>
+      </div>
+      <div class="onboarding-actions">
+        <button id="btnOnboardBack" type="button">BACK</button>
+        <button id="btnOnboardNext" type="button">NEXT</button>
+      </div>
+    </div>
+  </div>
   <div id="handCursor"></div>
   <div id="cursorLabel"></div>
   <div id="toasts" aria-live="polite"></div>

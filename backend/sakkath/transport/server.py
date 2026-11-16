@@ -46,6 +46,8 @@ BROADCAST_TOPICS: tuple[str, ...] = (
     "hand.*",
     "camera.*",
     "ui.*",
+    "screen.*",
+    "update.*",
     "chat.response",
     "memory.*",
     "reminder.*",
@@ -232,8 +234,10 @@ class WSServer:
             "client_id": client_id,
             "authed": client.authed or self.token is None,
             "token_required": self.token is not None,
-            "capabilities": ["chat", "tools", "audio", "hand", "voice", "panels",
-                             "reminders"],
+            "capabilities": [
+                "chat", "tools", "audio", "hand", "voice", "panels",
+                "reminders", "desktop", "settings", "auth", "memory", "updates",
+            ],
         }))
         await client.send(protocol.event("system.snapshot", self.snapshot()))
         await self.bus.publish(Topics.CLIENT_CONNECTED, {"client_id": client_id}, source="ws_server")
@@ -478,6 +482,19 @@ async def _cmd_tools_list(server: WSServer, client: Client, message: Message) ->
     return {"tools": registry.summary()}
 
 
+async def _cmd_models_list(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
+    provider = getattr(_app(server), "llm", None)
+    lister = getattr(provider, "list_models", None)
+    if not callable(lister):
+        return {"ok": False, "models": [],
+                "error": "the active LLM provider does not support model discovery"}
+    base_url = str(message.data.get("base_url", "") or "").strip() or None
+    try:
+        return await lister(base_url)
+    except Exception as exc:  # noqa: BLE001 - surfaced to the settings UI
+        return {"ok": False, "models": [], "error": str(exc)}
+
+
 async def _cmd_voice_toggle(server: WSServer, client: Client, message: Message) -> dict[str, Any]:
     # Non-blocking: enabling the pipeline loads the STT model and opens the
     # mic (seconds), which must not stall the connection or the request
@@ -595,12 +612,257 @@ async def _cmd_shutdown(server: WSServer, client: Client, message: Message) -> d
     return {"ok": True}
 
 
+def _app(server: WSServer):
+    app = getattr(server, "app", None)
+    if app is None:
+        raise ProtocolError("application services are not available")
+    return app
+
+
+async def _cmd_assistant_stop(server: WSServer, client: Client,
+                              message: Message) -> dict[str, Any]:
+    await server.bus.publish(
+        Topics.ASSISTANT_STOP,
+        {"source": f"websocket:{client.id}"},
+        source="websocket",
+    )
+    return {"stopped": True}
+
+
+async def _cmd_screen_ask_area(server: WSServer, client: Client,
+                               message: Message) -> dict[str, Any]:
+    app = _app(server)
+    if not app.overlay.available:
+        raise ProtocolError(
+            app.overlay.unavailable_reason or "area selection is unavailable")
+    mode = str(message.data.get("mode", "") or "")
+    if mode and mode not in {"rectangle", "freehand"}:
+        raise ProtocolError("mode must be rectangle or freehand")
+    server.bus.publish_soon(
+        Topics.SCREEN_ASK_AREA,
+        {"source": f"websocket:{client.id}", **({"mode": mode} if mode else {})},
+        source="websocket",
+    )
+    return {"accepted": True}
+
+
+async def _cmd_ui_toggle_visible(server: WSServer, client: Client,
+                                 message: Message) -> dict[str, Any]:
+    data = {"source": f"websocket:{client.id}"}
+    force = str(message.data.get("force", "") or "").lower()
+    if force in {"show", "hide"}:
+        data["force"] = force
+    elif "visible" in message.data:
+        data["visible"] = _bool_field(message.data, "visible", True)
+    await server.bus.publish(Topics.UI_TOGGLE_VISIBLE, data, source="websocket")
+    return {"accepted": True}
+
+
+async def _cmd_ui_companion(server: WSServer, client: Client,
+                            message: Message) -> dict[str, Any]:
+    app = _app(server)
+    action = str(message.data.get("action", "configure")).lower()
+    if action not in {"configure", "toggle"}:
+        raise ProtocolError("action must be configure or toggle")
+    payload: dict[str, Any] = {"action": action, "source": f"websocket:{client.id}"}
+    for key in ("enabled", "character", "size", "offset_px"):
+        if key in message.data:
+            payload[key] = message.data[key]
+    await server.bus.publish(Topics.UI_COMPANION, payload, source="websocket")
+    return {**app._companion, "overlay_available": app.overlay.available}
+
+
+async def _cmd_ui_annotate(server: WSServer, client: Client,
+                           message: Message) -> dict[str, Any]:
+    app = _app(server)
+    shapes = message.data.get("shapes")
+    if not isinstance(shapes, list) or not shapes:
+        raise ProtocolError("shapes must be a non-empty array")
+    if len(shapes) > 64:
+        raise ProtocolError("too many shapes")
+    if not app.overlay.available:
+        raise ProtocolError("desktop overlay is unavailable")
+    payload = {"shapes": shapes}
+    if "ttl_s" in message.data:
+        payload["ttl_s"] = message.data["ttl_s"]
+    await server.bus.publish(Topics.UI_ANNOTATE, payload, source="websocket")
+    return {"accepted": True, "drawn": len(shapes)}
+
+
+async def _cmd_settings_get(server: WSServer, client: Client,
+                            message: Message) -> dict[str, Any]:
+    return _app(server).settings_snapshot()
+
+
+async def _cmd_settings_update(server: WSServer, client: Client,
+                               message: Message) -> dict[str, Any]:
+    changes = message.data.get("changes")
+    if not isinstance(changes, dict):
+        raise ProtocolError("changes must be an object")
+    try:
+        return _app(server).apply_settings(changes)
+    except ValueError as exc:
+        raise ProtocolError(str(exc)) from exc
+
+
+async def _cmd_capture_set(server: WSServer, client: Client,
+                           message: Message) -> dict[str, Any]:
+    app = _app(server)
+    enabled = _bool_field(message.data, "enabled", True)
+    app.settings.ui.exclude_from_capture = enabled
+    enabled = app.capture.set_enabled(enabled)
+    if enabled:
+        from sakkath.desktop.capture import apply_exclusion
+        apply_exclusion(("SAKKATH",), True)
+    return {"enabled": enabled}
+
+
+async def _cmd_autostart_get(server: WSServer, client: Client,
+                             message: Message) -> dict[str, Any]:
+    from sakkath.system import autostart
+    return {"enabled": autostart.is_enabled(),
+            "command": autostart.command_preview()}
+
+
+async def _cmd_autostart_set(server: WSServer, client: Client,
+                             message: Message) -> dict[str, Any]:
+    from sakkath.system import autostart
+    enabled = _bool_field(message.data, "enabled", True)
+    result = await asyncio.to_thread(autostart.set_enabled, enabled)
+    if result.get("ok"):
+        _app(server).settings.ui.launch_at_login = bool(result.get("enabled"))
+    return result
+
+
+async def _cmd_update_check(server: WSServer, client: Client,
+                            message: Message) -> dict[str, Any]:
+    from sakkath.system import updates
+    result = await asyncio.to_thread(
+        updates.check, _bool_field(message.data, "fetch", True))
+    await server.bus.publish(
+        Topics.UPDATE_STATUS, {"action": "checked", **result}, source="websocket")
+    return result
+
+
+async def _cmd_update_apply(server: WSServer, client: Client,
+                            message: Message) -> dict[str, Any]:
+    from sakkath.system import updates
+    result = await asyncio.to_thread(updates.apply_update)
+    await server.bus.publish(
+        Topics.UPDATE_STATUS, {"action": "applied", **result}, source="websocket")
+    return result
+
+
+async def _cmd_auth_status(server: WSServer, client: Client,
+                           message: Message) -> dict[str, Any]:
+    return await asyncio.to_thread(_app(server).auth.status)
+
+
+async def _cmd_auth_set_key(server: WSServer, client: Client,
+                            message: Message) -> dict[str, Any]:
+    provider = str(message.data.get("provider", "")).strip()
+    api_key = str(message.data.get("api_key", "")).strip()
+    if not provider or not api_key:
+        raise ProtocolError("provider and api_key are required")
+    return await asyncio.to_thread(
+        _app(server).auth.set_api_key, provider, api_key)
+
+
+async def _cmd_auth_delete_key(server: WSServer, client: Client,
+                               message: Message) -> dict[str, Any]:
+    provider = str(message.data.get("provider", "")).strip()
+    if not provider:
+        raise ProtocolError("provider is required")
+    return await asyncio.to_thread(_app(server).auth.delete_api_key, provider)
+
+
+async def _cmd_auth_oauth_start(server: WSServer, client: Client,
+                                message: Message) -> dict[str, Any]:
+    return await _app(server).auth.start_device_flow()
+
+
+async def _cmd_auth_oauth_poll(server: WSServer, client: Client,
+                               message: Message) -> dict[str, Any]:
+    return await _app(server).auth.poll_device_flow()
+
+
+async def _cmd_memory_list(server: WSServer, client: Client,
+                           message: Message) -> dict[str, Any]:
+    app = _app(server)
+    try:
+        limit = max(1, min(int(message.data.get("limit", 40)), 100))
+    except (TypeError, ValueError) as exc:
+        raise ProtocolError("limit must be an integer") from exc
+    messages = await app.memory.store.recent_messages(limit)
+    facts = await app.memory.store.list_facts(limit)
+    preferences = await app.memory.store.get_preferences()
+    stats = await app.memory.store.stats()
+    return {
+        "messages": [
+            {"id": item.id, "role": item.role, "content": item.content,
+             "ts": item.ts, "session_id": item.session_id}
+            for item in messages
+        ],
+        "facts": [
+            {"id": item.id, "content": item.content, "tags": item.tags,
+             "ts": item.ts, "source": item.source}
+            for item in facts
+        ],
+        "preferences": preferences,
+        "stats": stats,
+    }
+
+
+async def _cmd_memory_search(server: WSServer, client: Client,
+                             message: Message) -> dict[str, Any]:
+    app = _app(server)
+    query = str(message.data.get("query", "")).strip()
+    if not query:
+        raise ProtocolError("query is required")
+    try:
+        limit = max(1, min(int(message.data.get("limit", 20)), 50))
+    except (TypeError, ValueError) as exc:
+        raise ProtocolError("limit must be an integer") from exc
+    results = await app.memory.search(query, limit)
+    return {"query": query, "results": [
+        {"kind": item.kind, "content": item.content, "ts": item.ts,
+         "score": item.score, "id": item.id, "session_id": item.session_id}
+        for item in results
+    ]}
+
+
+async def _cmd_memory_delete(server: WSServer, client: Client,
+                             message: Message) -> dict[str, Any]:
+    app = _app(server)
+    kind = str(message.data.get("kind", "")).strip().lower()
+    if kind == "message":
+        ident = str(message.data.get("id", "")).strip()
+        if not ident:
+            raise ProtocolError("id is required")
+        return {"deleted": await app.memory.forget_message(ident)}
+    if kind == "fact":
+        ident = str(message.data.get("id", "")).strip()
+        if not ident:
+            raise ProtocolError("id is required")
+        return {"deleted": await app.memory.forget_fact(ident)}
+    if kind == "preference":
+        key = str(message.data.get("key", "")).strip()
+        if not key:
+            raise ProtocolError("key is required")
+        return {"deleted": await app.memory.forget_preference(key)}
+    if kind == "conversation":
+        session_id = str(message.data.get("session_id", "default")).strip()
+        return {"deleted": await app.memory.forget_conversation(session_id)}
+    raise ProtocolError("kind must be message, fact, preference or conversation")
+
+
 _COMMANDS = {
     "auth": _cmd_auth,
     "chat.submit": _cmd_chat_submit,
     "tool.confirm": _cmd_tool_confirm,
     "tool.invoke": _cmd_tool_invoke,
     "tools.list": _cmd_tools_list,
+    "models.list": _cmd_models_list,
     "voice.toggle": _cmd_voice_toggle,
     "vision.toggle": _cmd_vision_toggle,
     "audio.subscribe": _cmd_audio_subscribe,
@@ -611,5 +873,25 @@ _COMMANDS = {
     "reminder.cancel": _cmd_reminder_cancel,
     "reminder.complete": _cmd_reminder_complete,
     "reminder.snooze": _cmd_reminder_snooze,
+    "assistant.stop": _cmd_assistant_stop,
+    "screen.ask_area": _cmd_screen_ask_area,
+    "ui.toggle_visible": _cmd_ui_toggle_visible,
+    "ui.companion": _cmd_ui_companion,
+    "ui.annotate": _cmd_ui_annotate,
+    "settings.get": _cmd_settings_get,
+    "settings.update": _cmd_settings_update,
+    "capture.set": _cmd_capture_set,
+    "autostart.get": _cmd_autostart_get,
+    "autostart.set": _cmd_autostart_set,
+    "update.check": _cmd_update_check,
+    "update.apply": _cmd_update_apply,
+    "auth.status": _cmd_auth_status,
+    "auth.set_key": _cmd_auth_set_key,
+    "auth.delete_key": _cmd_auth_delete_key,
+    "auth.oauth.start": _cmd_auth_oauth_start,
+    "auth.oauth.poll": _cmd_auth_oauth_poll,
+    "memory.list": _cmd_memory_list,
+    "memory.search": _cmd_memory_search,
+    "memory.delete": _cmd_memory_delete,
     "shutdown": _cmd_shutdown,
 }

@@ -73,6 +73,10 @@ class ToolContext:
     call_id: str
     # Tools must stay inside this root for any file they create.
     workspace_root: str | None = None
+    # Narrow services injected by the composition root (not the whole bus graph).
+    overlay: Any = None
+    uia: Any = None
+    bus: Any = None
 
 
 ToolHandler = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]

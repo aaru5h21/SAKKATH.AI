@@ -75,10 +75,9 @@ def _to_pcm16_wav(samples: np.ndarray, sample_rate: int) -> bytes:
 class OpenAIWhisperSTT:
     """Whisper via an OpenAI-compatible ``/audio/transcriptions`` endpoint."""
 
-    name = "openai_whisper"
-
     def __init__(self, base_url: str, api_key: str | None, model: str,
-                 timeout_s: float = 60.0) -> None:
+                 timeout_s: float = 60.0, language: str = "en",
+                 name: str = "openai_whisper") -> None:
         import httpx
 
         # Do not force a Content-Type here: the transcription request is
@@ -90,6 +89,8 @@ class OpenAIWhisperSTT:
             timeout=httpx.Timeout(timeout_s, connect=10.0),
         )
         self.model = model
+        self.language = language or "en"
+        self.name = name
 
     async def transcribe(self, samples: np.ndarray, sample_rate: int) -> str:
         import httpx
@@ -99,7 +100,7 @@ class OpenAIWhisperSTT:
             response = await self._client.post(
                 "/audio/transcriptions",
                 files={"file": ("audio.wav", wav, "audio/wav")},
-                data={"model": self.model, "language": "en"},
+                data={"model": self.model, "language": self.language},
             )
         except httpx.HTTPError as exc:
             raise VoiceError(f"transcription request failed: {exc}") from exc
@@ -122,13 +123,15 @@ class FasterWhisperSTT:
 
     name = "faster_whisper"
 
-    def __init__(self, model_size: str = "base.en") -> None:
+    def __init__(self, model_size: str = "base.en", language: str = "en",
+                 device: str = "auto", compute_type: str = "int8") -> None:
         try:
             import faster_whisper  # noqa: F401
         except ImportError as exc:
             raise NotConfiguredError(
                 "faster-whisper is not installed (pip install faster-whisper)") from exc
-        self._model = load_whisper_model(model_size)
+        self._model = load_whisper_model(model_size, device, compute_type)
+        self.language = language or "en"
 
     async def transcribe(self, samples: np.ndarray, sample_rate: int) -> str:
         import faster_whisper  # noqa: F401 - ensures package present
@@ -136,7 +139,7 @@ class FasterWhisperSTT:
         def _run() -> str:
             segments, _info = self._model.transcribe(
                 np.asarray(samples, dtype=np.float32),
-                language="en",
+                language=self.language,
                 vad_filter=False,   # Silero VAD pulls in onnxruntime, which
                                     # segfaults on some CPUs at import time;
                                     # our own PipelineVAD already segments speech
@@ -153,19 +156,29 @@ class FasterWhisperSTT:
 def build_stt(settings: Settings) -> STTProvider:
     provider = settings.voice.stt_provider
     if provider == "faster_whisper":
-        return FasterWhisperSTT(settings.voice.faster_whisper_model)
-    if provider == "openai_whisper":
+        return FasterWhisperSTT(
+            settings.voice.faster_whisper_model,
+            language=settings.voice.stt_language,
+            device=settings.voice.faster_whisper_device,
+            compute_type=settings.voice.faster_whisper_compute_type,
+        )
+    if provider in {"openai_whisper", "openai_compat"}:
         from urllib.parse import urlparse
 
-        base = settings.llm.base_url
+        base = settings.voice.stt_base_url or settings.llm.base_url
+        key_env = settings.voice.stt_api_key_env or settings.llm.api_key_env
         host = urlparse(base).hostname or ""
-        key = resolve_secret(settings.llm.api_key_env)
-        if not key and host not in {"127.0.0.1", "localhost", "::1"}:
+        key = resolve_secret(key_env)
+        local = host in {"127.0.0.1", "localhost", "::1"}
+        if not key and not local and provider == "openai_whisper":
             raise NotConfiguredError(
-                f"voice.stt_provider=openai_whisper requires "
-                f"${settings.llm.api_key_env}. Set voice.stt_provider=faster_whisper "
-                "for offline transcription."
+                f"voice.stt_provider={provider} requires ${key_env}. "
+                "Set voice.stt_provider=faster_whisper for offline transcription."
             )
-        return OpenAIWhisperSTT(base, key, settings.voice.stt_model,
-                                timeout_s=settings.llm.timeout_s)
+        return OpenAIWhisperSTT(
+            base, key, settings.voice.stt_model,
+            timeout_s=settings.voice.stt_timeout_s,
+            language=settings.voice.stt_language,
+            name=provider,
+        )
     raise NotConfiguredError(f"unknown voice.stt_provider: {provider}")

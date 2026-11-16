@@ -95,12 +95,27 @@ voice:
   speech_min_ms: 250
   max_utterance_ms: 15000
   barge_in: true
-  stt_provider: faster_whisper   # openai_whisper (needs key) | faster_whisper (local)
+  stt_provider: faster_whisper   # openai_whisper | openai_compat | faster_whisper
   stt_model: whisper-1
   faster_whisper_model: base.en
-  tts_provider: pyttsx3          # pyttsx3 (offline) | edge_tts (needs ffmpeg)
+  faster_whisper_device: auto
+  faster_whisper_compute_type: int8
+  stt_base_url: ""               # empty -> llm.base_url (local servers welcome)
+  stt_api_key_env: ""            # empty -> llm.api_key_env
+  stt_language: en
+  stt_timeout_s: 60.0
+  tts_provider: pyttsx3          # pyttsx3 | edge_tts | fish_audio | gemini_tts
   tts_voice: en-US-GuyNeural
   tts_rate: "+0%"
+  fish_audio_base_url: https://api.fish.audio
+  fish_audio_api_key_env: FISH_AUDIO_API_KEY
+  fish_audio_reference_id: ""
+  fish_audio_model: speech-1.6
+  fish_audio_format: wav
+  gemini_tts_base_url: https://generativelanguage.googleapis.com/v1beta
+  gemini_tts_model: gemini-2.5-flash-preview-tts
+  gemini_tts_voice: Kore
+  gemini_api_key_env: GEMINI_API_KEY
 
 vision:
   enabled: false             # OFF for now — camera/hand tracking disabled
@@ -122,6 +137,25 @@ ui:
   hand_cursor_hz: 30.0
   mirror_to_client_logging: true
   log_mirror_level: WARNING
+  exclude_from_capture: true   # keep SAKKATH windows out of screenshots/shares
+  area_selection_mode: rectangle  # rectangle | freehand
+  launch_at_login: false
+  auto_update: false
+  companion:
+    enabled: false
+    character: orb            # orb | reticle | hex
+    size: medium              # small | medium | large
+    offset_px: 28
+  hotkeys:
+    enabled: true
+    push_to_talk: ctrl+alt+space
+    ask_area: ctrl+alt+a
+    quick_ask: ctrl+shift+space
+    toggle_interface: ctrl+alt+s
+    stop: ctrl+alt+x
+    toggle_companion: ctrl+alt+c
+  tray:
+    enabled: false            # needs pystray + Pillow
 
 logging:
   level: INFO

@@ -52,6 +52,7 @@ class Topics:
     CHAT_RESPONSE = "chat.response"        # final assistant reply
     ASSISTANT_STATE = "assistant.state"    # IDLE|LISTENING|THINKING|SPEAKING|EXECUTING|ERROR
     ASSISTANT_TRANSCRIPT = "assistant.transcript"
+    ASSISTANT_STOP = "assistant.stop"      # cancel the current turn / playback
 
     # tools
     TOOL_REGISTERED = "tool.registered"
@@ -82,6 +83,7 @@ class Topics:
     VOICE_SKIPPED = "voice.skipped"        # feature disabled / not configured
     VOICE_ERROR = "voice.error"            # provider or playback failure
     VOICE_TOGGLE = "voice.toggle"          # enable/disable at runtime (command)
+    VOICE_PTT = "voice.ptt"                # push-to-talk press/release
     AUDIO_FRAME = "audio.frame"            # normalized analysis for visualization
 
     # vision / gestures
@@ -93,6 +95,14 @@ class Topics:
     # frontend / ui
     UI_PANEL = "ui.panel"
     UI_CURSOR = "ui.cursor"
+    UI_VISUAL = "ui.visual"          # structured explanation shown in the HUD
+    UI_TOAST = "ui.toast"            # transient status/notification in the HUD
+    UI_COMPANION = "ui.companion"    # configure the desktop companion overlay
+    UI_ANNOTATE = "ui.annotate"      # draw transient shapes on the desktop
+    UI_TOGGLE_VISIBLE = "ui.toggle_visible"  # show/hide the main interface
+    UI_QUICK_ASK = "ui.quick_ask"            # cursor-adjacent text prompt
+    SCREEN_ASK_AREA = "screen.ask_area"     # ask the user to select a region
+    UPDATE_STATUS = "update.status"
     CLIENT_LOG = "log"
 
     # transport

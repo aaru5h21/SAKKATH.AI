@@ -96,10 +96,13 @@ class ConfirmationBroker:
 
 
 class ToolExecutor:
-    def __init__(self, registry: ToolRegistry, bus: EventBus, settings: Settings) -> None:
+    def __init__(self, registry: ToolRegistry, bus: EventBus, settings: Settings,
+                 *, overlay: Any = None, uia: Any = None) -> None:
         self.registry = registry
         self.bus = bus
         self.settings = settings
+        self.overlay = overlay
+        self.uia = uia
         self.broker = ConfirmationBroker(bus)
         self._validators: dict[str, Draft202012Validator] = {}
 
@@ -231,6 +234,9 @@ class ToolExecutor:
             settings=self.settings,
             call_id=call_id,
             workspace_root=self.settings.security.workspace_root,
+            overlay=self.overlay,
+            uia=self.uia,
+            bus=self.bus,
         )
         try:
             return await asyncio.wait_for(spec.handler(args, ctx), timeout=timeout)

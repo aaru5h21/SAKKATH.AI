@@ -62,6 +62,8 @@ class Orchestrator:
         self.state = AssistantState.IDLE
         self._subs: list[str] = []
         self._busy = False
+        self._current_task: asyncio.Task[Any] | None = None
+        self._stopped_turn = False
 
     # ------------------------------------------------------------------ life
     async def start(self) -> None:
@@ -70,6 +72,8 @@ class Orchestrator:
         self._subs.append(self.bus.subscribe(Topics.VOICE_UTTERANCE, self._on_voice_utterance,
                                              source="orchestrator"))
         self._subs.append(self.bus.subscribe(Topics.REMINDER_FIRED, self._on_reminder_fired,
+                                             source="orchestrator"))
+        self._subs.append(self.bus.subscribe(Topics.ASSISTANT_STOP, self._on_stop,
                                              source="orchestrator"))
         log.info("orchestrator ready", extra={"tools": len(self.registry)})
 
@@ -110,6 +114,16 @@ class Orchestrator:
             correlation_id=event.correlation_id or event.event_id,
         )
 
+    async def _on_stop(self, _event: Event) -> None:
+        self.request_stop()
+
+    def request_stop(self) -> None:
+        """Cancel the active turn without touching a newer request."""
+        task = self._current_task
+        self._stopped_turn = True
+        if task is not None and not task.done() and task is not asyncio.current_task():
+            task.cancel()
+
     # ------------------------------------------------------------ main flow
     async def handle(self, text: str, *, source: str = "text",
                      correlation_id: str | None = None,
@@ -128,12 +142,17 @@ class Orchestrator:
             }, source="orchestrator", correlation_id=cid)
             return ""
         self._busy = True
+        self._stopped_turn = False
+        self._current_task = asyncio.current_task()
         started = time.monotonic()
         log.info("request received", extra={"correlation_id": cid, "source": source,
                                             "text": text[:200]})
 
         try:
             reply = await self._run(text, source, cid, initiated_by, client_id)
+        except asyncio.CancelledError:
+            reply = "Stopped."
+            log.info("request stopped", extra={"correlation_id": cid})
         except NotConfiguredError as exc:
             log.warning("request not configured", extra={"correlation_id": cid,
                                                          "reason": exc.message})
@@ -155,14 +174,19 @@ class Orchestrator:
             await self._set_state(AssistantState.ERROR)
         finally:
             self._busy = False
+            self._current_task = None
 
         await self.bus.publish(Topics.CHAT_RESPONSE, {
             "text": reply, "source": source,
             "duration_s": round(time.monotonic() - started, 3),
+            "stopped": self._stopped_turn,
         }, source="orchestrator", correlation_id=cid)
 
-        if reply:
+        if reply and not self._stopped_turn:
             await self._speak(reply, cid)
+        elif self._stopped_turn and self.voice is not None:
+            self.voice.player.cancel()
+            await self._set_state(AssistantState.IDLE)
         log.info("request finished", extra={"correlation_id": cid,
                                             "duration_s": round(time.monotonic() - started, 3)})
         return reply

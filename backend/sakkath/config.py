@@ -12,6 +12,7 @@ variables, resolved lazily by :func:`resolve_secret`.
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any, Literal
@@ -24,6 +25,7 @@ from sakkath.errors import ConfigError
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = BACKEND_ROOT / "config" / "sakkath.yaml"
 DEFAULT_ENV_PATH = BACKEND_ROOT / ".env"
+RUNTIME_SETTINGS_PATH = BACKEND_ROOT / "data" / "runtime_settings.json"
 
 
 # --------------------------------------------------------------------------- #
@@ -67,6 +69,15 @@ class LLMConfig(BaseModel):
     max_tokens: int = 1024
     timeout_s: float = 60.0
     max_history_tokens_hint: int = 3000
+    # Generic OAuth device-flow profile (subscription providers that support it).
+    # Left blank by default: no client_id is ever guessed or baked in.
+    oauth_enabled: bool = False
+    oauth_provider_name: str = "custom"
+    oauth_client_id: str = ""
+    oauth_scope: str = ""
+    oauth_device_authorization_url: str = ""
+    oauth_token_url: str = ""
+    oauth_token_env: str = "SAKKATH_OAUTH_TOKEN"
     system_prompt: str = (
         "You are Sakkath, a personal AI assistant.\n"
         "You were created by Aarush Bandi.\n"
@@ -81,6 +92,11 @@ class LLMConfig(BaseModel):
         "- Do not repeat the user's question back.\n"
         "- Explain only what is necessary.\n"
         "- When asked who created you or who made you, answer: 'I was created by Aarush Bandi.'\n"
+        "Visual explanations:\n"
+        "- When explaining a concept, process, comparison, timeline, dataset or formula, "
+        "call show_visual first instead of dumping a long text answer.\n"
+        "- Choose the clearest kind and keep labels short. Do not repeat the visual's "
+        "contents verbatim in chat; give one brief takeaway.\n"
         "Behavior:\n"
         "- Be proactive: anticipate needs, offer suggestions, and flag potential issues.\n"
         "- Run diagnostics and present concise status reports when relevant.\n"
@@ -162,12 +178,29 @@ class VoiceConfig(BaseModel):
     max_utterance_ms: int = 15000
     barge_in: bool = True
     # Providers: raising NotConfiguredError when misconfigured is intentional.
-    stt_provider: Literal["openai_whisper", "faster_whisper"] = "openai_whisper"
+    stt_provider: Literal["openai_whisper", "faster_whisper", "openai_compat"] = "openai_whisper"
     stt_model: str = "whisper-1"
     faster_whisper_model: str = "base.en"
-    tts_provider: Literal["pyttsx3", "edge_tts"] = "pyttsx3"
+    faster_whisper_device: str = "auto"
+    faster_whisper_compute_type: str = "int8"
+    stt_base_url: str = ""       # empty -> llm.base_url
+    stt_api_key_env: str = ""    # empty -> llm.api_key_env
+    stt_language: str = "en"
+    stt_timeout_s: float = 60.0
+    tts_provider: Literal["pyttsx3", "edge_tts", "fish_audio", "gemini_tts"] = "pyttsx3"
     tts_voice: str = "en-US-GuyNeural"
     tts_rate: str = "+0%"
+    # Fish Audio (network, reference-voice clone)
+    fish_audio_base_url: str = "https://api.fish.audio"
+    fish_audio_api_key_env: str = "FISH_AUDIO_API_KEY"
+    fish_audio_reference_id: str = ""
+    fish_audio_model: str = "speech-1.6"
+    fish_audio_format: str = "wav"
+    # Gemini TTS (Generative Language API)
+    gemini_tts_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    gemini_tts_model: str = "gemini-2.5-flash-preview-tts"
+    gemini_tts_voice: str = "Kore"
+    gemini_api_key_env: str = "GEMINI_API_KEY"
     audio_analysis_rate_hz: float = 30.0
 
 
@@ -192,12 +225,41 @@ class VisionConfig(BaseModel):
     ocr_timeout_s: float = 20.0
 
 
+class CompanionConfig(BaseModel):
+    enabled: bool = False
+    character: Literal["orb", "reticle", "hex"] = "orb"
+    size: Literal["small", "medium", "large"] = "medium"
+    offset_px: int = 28
+
+
+class HotkeyConfig(BaseModel):
+    enabled: bool = True
+    push_to_talk: str = "ctrl+alt+space"
+    ask_area: str = "ctrl+alt+a"
+    quick_ask: str = "ctrl+shift+space"
+    toggle_interface: str = "ctrl+alt+s"
+    stop: str = "ctrl+alt+x"
+    toggle_companion: str = "ctrl+alt+c"
+
+
+class TrayConfig(BaseModel):
+    enabled: bool = False
+
+
 class UIConfig(BaseModel):
     # How often audio.frame events are sent while audio is playing.
     audio_frame_hz: float = 30.0
     hand_cursor_hz: float = 30.0
     mirror_to_client_logging: bool = True
     log_mirror_level: str = "WARNING"
+    companion: CompanionConfig = Field(default_factory=CompanionConfig)
+    hotkeys: HotkeyConfig = Field(default_factory=HotkeyConfig)
+    tray: TrayConfig = Field(default_factory=TrayConfig)
+    # Keep SAKKATH's own windows out of screenshots/screen shares (Win10 2004+).
+    exclude_from_capture: bool = True
+    area_selection_mode: Literal["rectangle", "freehand"] = "rectangle"
+    launch_at_login: bool = False
+    auto_update: bool = False
 
 
 class LoggingConfig(BaseModel):
@@ -270,6 +332,7 @@ def _coerce(value: str) -> Any:
 def load_settings(
     config_path: str | os.PathLike[str] | None = None,
     overrides: dict[str, Any] | None = None,
+    runtime_path: str | os.PathLike[str] | None = None,
 ) -> Settings:
     """Build a validated :class:`Settings` object from all config layers."""
     _load_dotenv()
@@ -285,6 +348,11 @@ def load_settings(
         data = _deep_merge(data, loaded)
     elif config_path:
         raise ConfigError(f"Config file not found: {path}")
+
+    if runtime_path is not None:
+        runtime = _load_runtime_settings(Path(runtime_path))
+        if runtime:
+            data = _deep_merge(data, runtime)
 
     data = _deep_merge(data, _env_overrides())
     if overrides:
@@ -336,6 +404,30 @@ def _drop_empties(data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _load_runtime_settings(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ConfigError(f"Invalid runtime settings in {path}: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise ConfigError(f"Runtime settings root of {path} must be an object")
+    return payload
+
+
+def save_runtime_settings(overrides: dict[str, Any],
+                          path: str | os.PathLike[str] | None = None) -> Path:
+    """Persist UI-editable settings as a JSON overlay above the YAML file."""
+    target = Path(path) if path is not None else RUNTIME_SETTINGS_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        json.dumps(overrides, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return target
+
+
 def _validate_security(settings: Settings) -> None:
     host = settings.server.host
     public = host not in {"127.0.0.1", "localhost", "::1", ""}
@@ -351,10 +443,38 @@ def _validate_security(settings: Settings) -> None:
         )
 
 
+_KEYRING_CACHE: dict[str, str] = {}
+
+
+def _keyring_secret(env_name: str) -> str | None:
+    cached = _KEYRING_CACHE.get(env_name)
+    if cached:
+        return cached
+    try:
+        import keyring
+    except Exception:
+        return None
+    try:
+        value = keyring.get_password("sakkath", env_name)
+    except Exception:
+        return None
+    value = (value or "").strip()
+    if value:
+        _KEYRING_CACHE[env_name] = value
+        return value
+    return None
+
+
 def resolve_secret(env_name: str) -> str | None:
-    """Read a secret from the environment. Never reads yaml."""
+    """Read a secret from the environment (yaml is never read)."""
     value = os.environ.get(env_name, "").strip()
-    return value or None
+    if value:
+        return value
+    return _keyring_secret(env_name)
+
+
+def forget_cached_secret(env_name: str) -> None:
+    _KEYRING_CACHE.pop(env_name, None)
 
 
 def redact(settings: Settings) -> dict[str, Any]:

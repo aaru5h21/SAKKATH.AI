@@ -78,6 +78,8 @@ workspace path confinement, shell-free process runner), `reminders/` (parser,
 SQLite store, manager, scheduler, LLM tools), and `vision/ocr.py` with the
 bundled `win_ocr.ps1` WinRT engine. The screen-reading tools live in
 `tools/builtin/screen_vision.py`; file/control/shell tools are siblings.
+Structured HUD explanations live in `visuals/` (payload normalization,
+`show_visual`/`clear_visual`, `ui.visual` events).
 
 ## 2. Module responsibilities
 
@@ -91,6 +93,7 @@ bundled `win_ocr.ps1` WinRT engine. The screen-reading tools live in
 | `llm` | Abstract provider. Chat + tool-calling. No memory access — memory is injected as context by the orchestrator. | config |
 | `memory` | Persistence of conversations, preferences, explicit facts. Search + deletion. Privacy policy decides what is stored. | config |
 | `reminders` | Natural-language parsing, SQLite persistence, scheduling, LLM tools (`create_reminder`, `list_reminders`, `cancel_reminder`, `snooze_reminder`, `complete_reminder`) and `reminder.*` bus events. | events, config |
+| `visuals` | Normalizes structured `show_visual` calls (cards, steps, timelines, bars, tables, comparisons, formulas, node/edge diagrams, multiple-choice quizzes, restricted `http(s)` images) and publishes `ui.visual`; the HUD renders safe DOM, inline SVG and images. | events, tools |
 | `system` | Desktop `SendInput` (mouse/keys/Unicode text), workspace-confined path resolution, and argv-only allow-listed process execution. | config, tools |
 | `vision.ocr` | Screen OCR with provider fallback (WinRT on Windows, then pytesseract, then winocr) returning lines/words in image pixels. | config |
 | `voice` | Capture, VAD, wake word, STT, TTS, playback, audio analysis, state transitions. | events, agent |
@@ -141,6 +144,8 @@ Transport: **JSON over WebSocket**, one connection per device, `ws://host:8765/w
 | `hand.cursor` | `{x, y, raw_x, raw_y, confidence, pinching, handedness}` ? NDC coords -1..1, smoothed server-side |
 | `voice.state` | `{state, available?, reason?}` |
 | `camera.state` | `{state, available, reason?}` |
+| `ui.visual` | `{action: show\|clear, id, kind, title, subtitle, ttl_s, ...kind fields}` |
+| `ui.quick_ask` | `{source}` ? opens the cursor-adjacent desktop prompt; resulting text becomes `chat.request` with source `quick_ask` |
 | `log` | `{ts, level, logger, msg, ...}` (WARNING+ dev mirror) |
 
 Error replies to commands use a frame of `type: "error"`; there is no separate
@@ -159,6 +164,7 @@ broadcast `error` topic.
 | `reminder.snooze` | `{id, minutes?}` | `{reminder}` |
 | `tool.confirm` | `{call_id, approved: bool}` | `{call_id, approved}`; only the owning client can decide |
 | `tools.list` | `{}` | `{tools[]}` |
+| `models.list` | `{base_url?}` | `{ok, models[], base_url, current?, error?}` from the provider's `/models` |
 | `tool.invoke` | `{name, args}` | READ-only tool result; higher permissions are rejected |
 | `voice.toggle` | `{on: bool}` | `{accepted: true}` |
 | `vision.toggle` | `{on: bool}` | `{accepted: true}` |
@@ -262,7 +268,8 @@ Included tools: `open_application`, `open_website`, `search_web`, `take_screensh
 `get_system_information`, `control_media`, `move_mouse`, `click`, `scroll`,
 `type_text`, `press_keys`, `drag`, `open_path`, `list_files`, `read_file`,
 `write_file`, `delete_file`, `make_directory`, `run_command`, `look_at_screen`,
-`find_text_on_screen`, `click_text_on_screen`, plus the five reminder tools.
+`find_text_on_screen`, `click_text_on_screen`, `show_visual`, `clear_visual`,
+plus the five reminder tools.
 
 Tool families are gated by `tools.computer_control`, `tools.file_ops`,
 `tools.shell_commands` and `tools.screen_vision`. File tools resolve through
