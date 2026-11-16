@@ -56,6 +56,7 @@ class ConfirmationBroker:
         self._bus = bus
         self._pending: dict[str, tuple[asyncio.Future[bool], str | None]] = {}
         self._sub_id = bus.subscribe(Topics.TOOL_CONFIRMED, self._on_confirm, source="executor")
+        self._disc_sub_id = bus.subscribe(Topics.CLIENT_DISCONNECTED, self._on_disconnect, source="executor")
 
     async def _on_confirm(self, event: Any) -> None:
         call_id = str(event.data.get("call_id", ""))
@@ -71,6 +72,14 @@ class ConfirmationBroker:
         if not future.done():
             future.set_result(bool(event.data.get("approved", False)))
 
+    async def _on_disconnect(self, event: Any) -> None:
+        client_id = str(event.data.get("client_id") or event.data.get("client") or "")
+        if not client_id:
+            return
+        for future, owner in list(self._pending.values()):
+            if owner == client_id and not future.done():
+                future.set_result(False)
+
     async def ask(self, call_id: str, pending_event: dict[str, Any],
                   timeout: float, owner_client_id: str | None = None) -> bool:
         loop = asyncio.get_running_loop()
@@ -85,7 +94,7 @@ class ConfirmationBroker:
             self._pending.pop(call_id, None)
 
     def deny_all(self) -> None:
-        for future, _owner in self._pending.values():
+        for future, _owner in list(self._pending.values()):
             if not future.done():
                 future.set_result(False)
         self._pending.clear()
@@ -93,6 +102,7 @@ class ConfirmationBroker:
     def close(self) -> None:
         self.deny_all()
         self._bus.unsubscribe(self._sub_id)
+        self._bus.unsubscribe(self._disc_sub_id)
 
 
 class ToolExecutor:
@@ -216,13 +226,19 @@ class ToolExecutor:
                 f"(got '{initiated_by}'), permission={spec.permission.label}")
 
     def _needs_confirmation(self, spec: ToolSpec) -> bool:
-        # An explicit flag always wins (None means "derive from permission/risk").
-        if spec.requires_confirmation is not None:
-            return spec.requires_confirmation
+        # Safety floors: DANGEROUS tools and high-risk SYSTEM tools always require
+        # explicit confirmation and cannot be downgraded by a spec flag.
         if spec.permission >= PermissionLevel.DANGEROUS:
             return True
         if spec.permission >= PermissionLevel.SYSTEM:
-            return spec.risk >= self.settings.security.auto_confirm_below_risk
+            threshold = self.settings.security.auto_confirm_below_risk
+            if spec.risk >= threshold:
+                return True
+            if spec.requires_confirmation is not None:
+                return spec.requires_confirmation
+            return False
+        if spec.requires_confirmation is not None:
+            return spec.requires_confirmation
         return False
 
     async def _run(self, spec: ToolSpec, args: dict[str, Any], call_id: str,

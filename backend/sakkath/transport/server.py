@@ -174,7 +174,7 @@ class WSServer:
         path = parsed.path
         if path in {"/", "/index.html"}:
             path = "/index.html"
-        return await self._serve_static(path)
+        return await self._serve_static(path, head=request.method == "HEAD")
 
     def _origin_allowed(self, request: Request) -> bool:
         """Reject cross-site browser WebSockets; allow same-origin and non-browser clients."""
@@ -190,7 +190,7 @@ class WSServer:
         parsed = urllib.parse.urlsplit(origin)
         return parsed.scheme in {"http", "https"} and parsed.netloc.lower() == host
 
-    async def _serve_static(self, url_path: str) -> Response:
+    async def _serve_static(self, url_path: str, *, head: bool = False) -> Response:
         root = self._frontend_root
         candidate = (root / url_path.lstrip("/")).resolve()
         try:
@@ -206,12 +206,13 @@ class WSServer:
         ctype = _CONTENT_TYPES.get(candidate.suffix) \
             or mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
         try:
-            body = await asyncio.to_thread(candidate.read_bytes)
+            size = candidate.stat().st_size
+            body = b"" if head else await asyncio.to_thread(candidate.read_bytes)
         except OSError:
             return _response(500, "Internal Server Error", "read error")
         headers = Headers()
         headers["Content-Type"] = ctype
-        headers["Content-Length"] = str(len(body))
+        headers["Content-Length"] = str(size)
         headers["Cache-Control"] = "no-cache"
         return Response(200, "OK", headers, body)
 

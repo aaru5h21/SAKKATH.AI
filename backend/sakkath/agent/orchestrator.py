@@ -148,10 +148,12 @@ class Orchestrator:
         log.info("request received", extra={"correlation_id": cid, "source": source,
                                             "text": text[:200]})
 
+        reply = ""
         try:
             reply = await self._run(text, source, cid, initiated_by, client_id)
         except asyncio.CancelledError:
             reply = "Stopped."
+            self._stopped_turn = True
             log.info("request stopped", extra={"correlation_id": cid})
         except NotConfiguredError as exc:
             log.warning("request not configured", extra={"correlation_id": cid,
@@ -168,7 +170,7 @@ class Orchestrator:
                                             "reason": exc.message})
             reply = f"The language model rejected the request ({exc.message})."
             await self._set_state(AssistantState.ERROR)
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             log.error("request failed", extra={"correlation_id": cid}, exc_info=True)
             reply = "Something went wrong while handling that request; see the logs."
             await self._set_state(AssistantState.ERROR)
@@ -184,9 +186,10 @@ class Orchestrator:
 
         if reply and not self._stopped_turn:
             await self._speak(reply, cid)
-        elif self._stopped_turn and self.voice is not None:
+        elif self.voice is not None and (self._stopped_turn or not reply):
             self.voice.player.cancel()
-            await self._set_state(AssistantState.IDLE)
+            if self._stopped_turn or self.state != AssistantState.IDLE:
+                await self._set_state(AssistantState.IDLE)
         log.info("request finished", extra={"correlation_id": cid,
                                             "duration_s": round(time.monotonic() - started, 3)})
         return reply

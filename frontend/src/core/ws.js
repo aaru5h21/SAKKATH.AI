@@ -112,10 +112,10 @@ export class WSClient {
           this._settleReady();
         }).catch((err) => {
           this.authed = false;
-          this.bus.emit('transport.auth', { authed: false });
+          this.bus.emit('transport.auth', { authed: false, reason: err?.message || 'auth failed' });
           this._settleReady(err);
-          if (err?.code === 'auth_error') {
-            // A bad token will never fix itself by reconnecting.
+          // Wrong token or rejected auth: don't reconnect-loop.
+          if (err?.code === 'auth_error' || /invalid|denied|required/i.test(String(err?.message || ''))) {
             this._closed = true;
             try { this.ws?.close(); } catch (_err) { /* already closed */ }
           }
@@ -173,12 +173,15 @@ export class WSClient {
           const err = new Error(msg.data?.token_required
             ? 'server requires an access token (?token=…)'
             : 'access denied');
+          err.code = 'auth_error';
           this.authed = false;
+          this.bus.emit('transport.auth', { authed: false, reason: err.message });
           this._settleReady(err);
           this._closed = true;
           try { this.ws?.close(); } catch (_err) { /* already closed */ }
         } else {
           this.authed = true;
+          this.bus.emit('transport.auth', { authed: true });
           this._settleReady();
         }
       }

@@ -181,7 +181,6 @@ class SakkathApp:
 
     # ------------------------------------------------------------------ build
     async def start(self) -> None:
-        self._started = True
         set_client_log_sink(
             lambda payload: self.bus.publish_soon(
                 Topics.CLIENT_LOG, payload, source="logging"))
@@ -313,7 +312,6 @@ class SakkathApp:
             self._auto_update_task = asyncio.create_task(
                 self._check_updates(), name="auto-update-check")
 
-        self._started = True
         reminder_count = 0
         if self.reminders is not None:
             try:
@@ -357,6 +355,7 @@ class SakkathApp:
             }, source="app")
         except Exception:
             pass
+        self._started = True
         log.info("SAKKATH ready", extra={
             "port": self.settings.server.port,
             "tools": len(self.registry),
@@ -696,15 +695,8 @@ class SakkathApp:
         except Exception as exc:
             raise ValueError(f"invalid settings: {exc}") from exc
 
-        for path in validated:
-            section, key = path.split(".")[0], path.split(".")[1]
-            value = _get_path(updated.model_dump(), path)
-            target = getattr(self.settings, section)
-            if len(path.split(".")) == 3:
-                nested = path.split(".")[1]
-                setattr(getattr(target, nested), path.split(".")[2], value)
-            else:
-                setattr(target, key, value)
+        # Swap atomically so readers don't observe a mixed old/new config.
+        self.settings = updated
 
         try:
             stored = (json.loads(RUNTIME_SETTINGS_PATH.read_text(encoding="utf-8"))
@@ -748,10 +740,9 @@ class SakkathApp:
         await self._shutdown.wait()
 
     async def stop(self) -> None:
-        """Ordered, graceful teardown — every step is best-effort."""
-        if not self._started:
-            return
+        """Ordered, graceful teardown �?" every step is best-effort."""
         log.info("shutting down")
+        self._started = False
         set_client_log_sink(None)
         for task in self._warmup:
             task.cancel()

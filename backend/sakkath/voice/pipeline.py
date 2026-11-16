@@ -290,33 +290,43 @@ class VoicePipeline:
         await self._process_utterance(samples)
 
     async def _process_utterance(self, samples: np.ndarray) -> None:
+        task = asyncio.current_task()
         try:
             if samples.size < int(self.voice_cfg.sample_rate * 0.05):
-                await self._set_state(AssistantState.IDLE)
+                if self._running and not task.cancelled():
+                    await self._set_state(AssistantState.IDLE)
                 return
 
-            await self._set_state(AssistantState.THINKING)
+            if self._running and not task.cancelled():
+                await self._set_state(AssistantState.THINKING)
             conversation_open = time.monotonic() < self._conversation_open_until
 
             try:
                 assert self.stt is not None
                 text = await self.stt.transcribe(samples, self.voice_cfg.sample_rate)
+            except asyncio.CancelledError:
+                raise
             except NotConfiguredError as exc:
                 self.unavailable_reason = exc.message
-                await self._publish_skipped()
-                await self._set_state(AssistantState.ERROR)
+                if self._running and not task.cancelled():
+                    await self._publish_skipped()
+                    await self._set_state(AssistantState.ERROR)
                 return
             except VoiceError as exc:
                 log.warning("transcription failed", extra={"error": exc.message})
-                await self.bus.publish(Topics.ASSISTANT_TRANSCRIPT,
-                                       {"role": "user", "text": "", "final": True,
-                                        "error": exc.message}, source="voice")
-                await self._set_state(AssistantState.ERROR)
+                if self._running and not task.cancelled():
+                    await self.bus.publish(Topics.ASSISTANT_TRANSCRIPT,
+                                           {"role": "user", "text": "", "final": True,
+                                            "error": exc.message}, source="voice")
+                    await self._set_state(AssistantState.ERROR)
                 return
         finally:
             self._stt_busy = False
-            if self._stt_task is asyncio.current_task():
+            if self._stt_task is task:
                 self._stt_task = None
+
+        if not self._running or task.cancelled():
+            return
 
         text = (text or "").strip()
         if not text:
