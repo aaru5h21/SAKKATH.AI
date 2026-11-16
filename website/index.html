@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SAKKATH — Local Holographic AI Assistant</title>
+  <meta name="description" content="SAKKATH is a locally-run personal AI assistant with a holographic Three.js interface, voice, vision, tool calling, memory, and a safety-first design." />
+  <style>
+    :root{
+      --bg:#05070b; --bg2:#0b1220; --panel:rgba(14,22,38,.72); --line:rgba(122,233,255,.18);
+      --text:#eaf6ff; --muted:#9bb3c7; --cyan:#4de3ff; --mint:#5cffb1; --violet:#a97bff; --amber:#ffc65c;
+      --glow:0 0 24px rgba(77,227,255,.25);
+      --radius:18px; --max:1180px;
+      font-synthesis-weight:none;
+    }
+    *{box-sizing:border-box} html{scroll-behavior:smooth}
+    body{margin:0;font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(77,227,255,.18), transparent 60%),
+      radial-gradient(900px 500px at -10% 20%, rgba(169,123,255,.16), transparent 55%),
+      linear-gradient(180deg,var(--bg),#03050a 60%, #04060c); line-height:1.6; overflow-x:hidden}
+    a{color:var(--cyan);text-decoration:none} a:hover{text-decoration:underline}
+    .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+    .nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(12px);background:rgba(5,7,11,.55);border-bottom:1px solid var(--line)}
+    .nav .row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:.18em}
+    .orb{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff,var(--cyan));box-shadow:0 0 18px var(--cyan),0 0 40px rgba(77,227,255,.35)}
+    .navlinks{display:flex;gap:18px;flex-wrap:wrap;font-size:.95rem;color:var(--muted)}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:999px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(77,227,255,.12),rgba(77,227,255,.04));color:var(--text);font-weight:600;box-shadow:var(--glow);cursor:pointer}
+    .btn.secondary{background:rgba(255,255,255,.03);box-shadow:none;color:var(--muted)}
+    .btn:hover{text-decoration:none;border-color:rgba(122,233,255,.4);transform:translateY(-1px)}
+    .hero{position:relative;padding:96px 0 72px}
+    .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:center}
+    .eyebrow{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:999px;color:var(--mint);font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;background:rgba(92,255,177,.06)}
+    h1{font-size:clamp(2.4rem,5vw,4.6rem);line-height:1.05;margin:18px 0 16px;letter-spacing:-.02em}
+    .grad{background:linear-gradient(90deg,#fff 0%,var(--cyan) 45%,var(--violet) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .lead{font-size:1.15rem;color:var(--muted);max-width:62ch}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+    .hud{position:relative;min-height:420px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(180deg,rgba(10,18,32,.9),rgba(7,11,20,.9));overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.02)}
+    .hud:before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg, transparent 0 30%, rgba(77,227,255,.12), transparent 55% 100%);animation:spin 18s linear infinite}
+    .core{position:absolute;inset:0;display:grid;place-items:center}
+    .sphere{width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 35% 30%, #dffcff 0%, #7eefff 18%, #1b6d8f 55%, #081522 100%);box-shadow:0 0 40px rgba(77,227,255,.45),0 0 120px rgba(77,227,255,.18), inset -18px -24px 40px rgba(0,0,0,.45);position:relative}
+    .ring{position:absolute;border:1px solid rgba(122,233,255,.35);border-radius:50%;animation:pulse 6s ease-in-out infinite}
+    .r1{width:280px;height:120px;transform:rotateX(68deg) rotateZ(12deg)}
+    .r2{width:320px;height:150px;transform:rotateX(72deg) rotateZ(-24deg);animation-delay:-2s;border-color:rgba(169,123,255,.35)}
+    .r3{width:240px;height:240px;border-style:dashed;opacity:.5;animation:spin 22s linear infinite reverse}
+    .scan{position:absolute;inset:0;background:repeating-linear-gradient(to bottom, rgba(255,255,255,.03), rgba(255,255,255,.03) 1px, transparent 1px, transparent 4px);opacity:.15;mix-blend-mode:screen;pointer-events:none}
+    .hud-meta{position:absolute;left:18px;right:18px;bottom:16px;display:flex;justify-content:space-between;gap:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;color:#bfefff}
+    .pill{padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(0,0,0,.25)}
+    section{padding:34px 0} .section-title{font-size:1.9rem;margin:0 0 10px} .section-sub{color:var(--muted);margin:0 0 22px;max-width:70ch}
+    .grid{display:grid;gap:16px}
+    .features{grid-template-columns:repeat(3,1fr)}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;backdrop-filter:blur(8px)}
+    .card h3{margin:4px 0 8px;font-size:1.05rem} .card p{margin:0;color:var(--muted);font-size:.98rem}
+    .tag{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}
+    .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    pre{margin:0;padding:18px;border-radius:14px;border:1px solid var(--line);background:#08101b;color:#dff6ff;overflow:auto;font-size:.9rem;line-height:1.5}
+    code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .list{margin:0;padding-left:18px;color:var(--muted)} .list li{margin:8px 0}
+    .kpis{grid-template-columns:repeat(4,1fr);margin-top:8px}
+    .kpi{padding:16px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02);text-align:center}
+    .kpi b{display:block;font-size:1.2rem;color:#fff} .kpi span{color:var(--muted);font-size:.85rem}
+    .cta{margin:26px 0 10px;padding:28px;border:1px solid rgba(92,255,177,.25);border-radius:22px;background:linear-gradient(135deg,rgba(92,255,177,.08),rgba(77,227,255,.06));display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+    footer{padding:36px 0 50px;color:var(--muted);font-size:.92rem}
+    .muted{color:var(--muted)}
+    @keyframes spin{to{transform:rotate(360deg)}} 
+    @keyframes pulse{0%,100%{opacity:.45}50%{opacity:.95}}
+    @media (max-width: 980px){.hero-grid,.cols,.features{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.hud{min-height:360px}}
+    @media (max-width: 640px){.navlinks{display:none}.hero{padding-top:64px}.kpis{grid-template-columns:1fr 1fr}}
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="wrap row">
+      <div class="brand"><span class="orb"></span>SAKKATH</div>
+      <div class="navlinks">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#start">Quick start</a>
+        <a href="#security">Security</a>
+      </div>
+      <a class="btn secondary" href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow">Local-first • Holographic • Tool-using AI</span>
+        <h1><span class="grad">SAKKATH</span><br/>Your Jarvis-style assistant, running on your machine.</h1>
+        <p class="lead">A locally-run personal AI assistant with a real-time Three.js holographic HUD. Talk or type, reason through an LLM, call validated tools, control your desktop safely, and get spoken + visual responses &mdash; with memory, reminders, voice, and hand tracking.</p>
+        <div class="actions">
+          <a class="btn" href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">View Repository</a>
+          <a class="btn secondary" href="#start">Get Started</a>
+        </div>
+        <div class="grid kpis">
+          <div class="kpi"><b>Local</b><span>Python backend + WebGL HUD</span></div>
+          <div class="kpi"><b>Safe</b><span>Schema &amp; confirmation gates</span></div>
+          <div class="kpi"><b>Modular</b><span>Event bus + WS protocol</span></div>
+          <div class="kpi"><b>Multimodal</b><span>Voice, vision, tools, memory</span></div>
+        </div>
+      </div>
+      <div class="hud" aria-hidden="true">
+        <div class="core">
+          <div class="ring r3"></div>
+          <div class="ring r1"></div>
+          <div class="ring r2"></div>
+          <div class="sphere"></div>
+        </div>
+        <div class="scan"></div>
+        <div class="hud-meta">
+          <span class="pill">STATE: STANDBY</span>
+          <span class="pill">WS: /ws • TOOLS: READY</span>
+          <span class="pill">LOCAL-FIRST</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="features">
+      <div class="wrap">
+        <h2 class="section-title">What SAKKATH can do</h2>
+        <p class="section-sub">Built as a modular assistant: every capability is an isolated subsystem connected through a typed event bus and a versioned WebSocket protocol.</p>
+        <div class="grid features">
+          <article class="card"><div class="tag">Reasoning</div><h3>Chat + tool loop</h3><p>Transcript → memory context → LLM → tool calls → confirmation → execution → spoken and on-screen reply.</p></article>
+          <article class="card"><div class="tag">Safety</div><h3>Gated tool execution</h3><p>Closed, hand-written tools with JSON-schema validation, risk levels, confirmations for dangerous actions, and fail-closed timeouts.</p></article>
+          <article class="card"><div class="tag">Voice</div><h3>Voice pipeline</h3><p>Mic capture, VAD, wake word, local STT (faster-whisper), and TTS with barge-in for natural interaction.</p></article>
+          <article class="card"><div class="tag">Vision</div><h3>Hand tracking &amp; gestures</h3><p>Camera → MediaPipe landmarks → smoothed gestures (pinch, swipe, fist) to drive an on-screen cursor and HUD panels.</p></article>
+          <article class="card"><div class="tag">Interface</div><h3>Holographic WebGL HUD</h3><p>Three.js core sphere, orbital rings, particles, bloom, and audio-reactive visuals driven entirely by backend events.</p></article>
+          <article class="card"><div class="tag">Memory</div><h3>Persistent memory</h3><p>SQLite + FTS for conversation history, facts, and preferences with privacy filtering before anything is stored.</p></article>
+          <article class="card"><div class="tag">Productivity</div><h3>Reminders</h3><p>Natural-language one-off and repeating reminders, announced in HUD/voice with list, snooze, complete, and cancel controls.</p></article>
+          <article class="card"><div class="tag">Control</div><h3>Desktop &amp; workspace tools</h3><p>Mouse/keyboard actions, workspace-confined file ops, allow-listed shell commands, and OCR screen reading (confirmation-gated).</p></article>
+          <article class="card"><div class="tag">Reliability</div><h3>Graceful degradation</h3><p>Optional capabilities load lazily; if a dependency or device is missing, the rest of the assistant keeps running.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="wrap">
+        <h2 class="section-title">How it works</h2>
+        <p class="section-sub">A Python asyncio service orchestrates LLM reasoning, tools, memory, voice, and vision. A vanilla ES modules + Three.js frontend renders the HUD and talks over WebSocket.</p>
+        <div class="cols">
+          <div class="card">
+            <h3>End-to-end flow</h3>
+            <ul class="list">
+              <li><b>Input:</b> text chat, voice utterance, or gesture event.</li>
+              <li><b>Reason:</b> orchestrator builds context (history, facts, reminders) and queries an OpenAI-compatible LLM.</li>
+              <li><b>Act:</b> tool calls pass schema validation → permission/confirmation gates → timeout-wrapped execution.</li>
+              <li><b>Respond:</b> results become a reply, optional TTS, HUD state changes, and structured visual explanations.</li>
+              <li><b>Persist:</b> memory/reminders stored in SQLite with policy-aware handling.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Tech stack</h3>
+            <ul class="list">
+              <li><b>Backend:</b> Python 3.12, asyncio, websockets</li>
+              <li><b>LLM:</b> OpenAI-compatible APIs (Hack Club AI, OpenAI, Gemini, OpenRouter, Ollama, LM Studio, etc.)</li>
+              <li><b>Memory:</b> SQLite with FTS5</li>
+              <li><b>Voice/Vision:</b> faster-whisper, VAD, TTS, OpenCV + MediaPipe, Windows OCR options</li>
+              <li><b>Frontend:</b> Three.js (WebGL), served by the backend at <code>http://127.0.0.1:8765/</code></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="start">
+      <div class="wrap">
+        <h2 class="section-title">Quick start</h2>
+        <p class="section-sub">Run SAKKATH locally. The backend serves the HUD and WebSocket endpoint on the same port.</p>
+        <div class="cols">
+          <div class="card">
+            <h3>1) Install &amp; configure</h3>
+<pre><code># Backend
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+
+# Secrets (never commit)
+copy .env.example .env   # Windows
+# set HACKCLUB_API_KEY or configure another provider
+
+# Frontend dependency
+cd ../frontend
+npm install</code></pre>
+          </div>
+          <div class="card">
+            <h3>2) Run</h3>
+<pre><code># from repo root
+python run_sakkath.py
+# or: cd backend && python -m sakkath
+
+# open the HUD
+http://127.0.0.1:8765/</code></pre>
+            <p class="muted" style="margin-top:12px">Useful flags: <code>--port</code>, <code>--no-voice</code>, <code>--no-vision</code>, <code>--print-config</code>, <code>--list-tools</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="security">
+      <div class="wrap">
+        <h2 class="section-title">Security model</h2>
+        <p class="section-sub">Designed to be useful without being reckless: no arbitrary code execution, explicit confirmations, and confined access.</p>
+        <div class="grid features">
+          <article class="card"><h3>No eval / no arbitrary shell</h3><p>Fixed, hand-written tools with validated arguments; shell commands are argv-only and allow-listed in the workspace.</p></article>
+          <article class="card"><h3>Confirmation &amp; fail-closed</h3><p>Dangerous and high-risk actions require explicit user confirmation, bound to the requesting client and timed out safely.</p></article>
+          <article class="card"><h3>Scoped access</h3><p>Loopback by default, origin checks, workspace-confined file tools, URL scheme restrictions, and secret redaction.</p></article>
+        </div>
+        <div class="cta">
+          <div>
+            <h3 style="margin:0 0 6px">Explore SAKKATH on GitHub</h3>
+            <div class="muted">Source, architecture, configuration, and tests &mdash; built by aaru5h21.</div>
+          </div>
+          <a class="btn" href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">Open Repository</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div>SAKKATH (Jarvis-style local AI assistant) &mdash; holographic HUD, voice, vision, tools, memory.</div>
+      <div style="margin-top:6px">MIT License © 2026 aaru5h21 • <a href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">github.com/aaru5h21/SAKKATH.AI</a></div>
+    </div>
+  </footer>
+</body>
+</html>
