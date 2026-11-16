@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const state = new AppState();
 const scene = new SceneManager($('app'), state);
 const audio = new AudioReactiveController();
-const cursor = new CursorController($('handCursor'), $('cursorLabel'));
+const cursor = new CursorController();
 const visualPanel = new VisualPanel($('visualPanel'));
 const bus = state.bus;
 
@@ -28,7 +28,6 @@ const bridge = new GestureUIBridge({
   cursor,
   state,
   camera: scene.camera,
-  panels: scene.panels,
   onParallax: (x, y) => scene.setCursorParallax(x, y),
 });
 

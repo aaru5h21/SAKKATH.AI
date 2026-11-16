@@ -38,14 +38,19 @@
     .chip.on { color: #06151b; background: var(--cyan); border-color: var(--cyan); }
     .chip.none { opacity: 0.55; }
     #coreReadout {
-      align-self: center; justify-self: center; text-align: center; transform: translateY(-6vh);
-      text-shadow: 0 0 28px rgba(0, 0, 0, 0.8);
+      position: fixed; right: 26px; bottom: 22px; z-index: 18;
+      max-width: min(360px, 70vw); text-align: right; pointer-events: none;
+      text-shadow: 0 0 22px rgba(0, 0, 0, 0.85);
     }
     #coreState {
-      font-size: clamp(42px, 7vw, 92px); line-height: 0.95; letter-spacing: 0.18em;
+      font-size: clamp(22px, 3.4vw, 38px); line-height: 1; letter-spacing: 0.16em;
       font-weight: 600; color: var(--cyan);
     }
-    #coreLine { margin-top: 12px; color: var(--muted); font-size: 13px; letter-spacing: 0.14em; min-height: 1.2em; }
+    #coreLine {
+      margin-top: 7px; margin-left: auto; max-width: 360px;
+      color: var(--muted); font-size: 11px; line-height: 1.4; letter-spacing: 0.1em;
+      min-height: 1.2em;
+    }
     .bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
     #confirmCard {
       display: none; width: min(380px, 90vw); border: 1px solid rgba(255, 198, 92, 0.45);
@@ -333,19 +338,6 @@
       70% { transform: translateY(-3px); opacity: 1; }
       100% { transform: translateY(0); opacity: 0.8; }
     }
-    #handCursor {
-      position: fixed; width: 17px; height: 17px; margin: -8px 0 0 -8px; border-radius: 50%;
-      border: 1px solid var(--cyan); box-shadow: 0 0 15px var(--cyan-dim);
-      opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.08s;
-    }
-    #handCursor.visible { opacity: 1; }
-    #handCursor.pinching { transform: scale(0.65); background: var(--cyan-dim); }
-    #cursorLabel {
-      position: fixed; margin: 13px 0 0 13px; color: var(--muted); font-size: 10px;
-      letter-spacing: 0.1em; pointer-events: none; opacity: 0;
-      transition: opacity 0.15s;
-    }
-    #cursorLabel.visible { opacity: 1; }
     #settingsPanel {
       position: fixed; top: 74px; right: 22px; z-index: 25;
       width: min(470px, 92vw); max-height: calc(100vh - 110px);
@@ -489,14 +481,14 @@
     body.interface-hidden #settingsPanel,
     body.interface-hidden #toasts,
     body.interface-hidden #toolActivity,
-    body.interface-hidden #handCursor,
-    body.interface-hidden #cursorLabel { display: none !important; }
+
     body.interface-hidden #btnRestoreHud { display: block; }
     @media (max-width: 720px) {
       #hud { padding: 14px; }
       .bottom { flex-direction: column; align-items: stretch; }
       #chatBar { width: 100%; }
-      #toasts { bottom: 150px; right: 14px; }
+      #toasts { bottom: 190px; right: 14px; }
+      #coreReadout { right: 14px; bottom: 86px; max-width: calc(100vw - 28px); }
       #visualPanel { top: 62px; left: 14px; width: calc(100vw - 28px); max-height: 52vh; }
       #settingsPanel { top: 62px; right: 14px; width: calc(100vw - 28px); max-height: calc(100vh - 90px); }
     }
@@ -791,8 +783,6 @@
       </div>
     </div>
   </div>
-  <div id="handCursor"></div>
-  <div id="cursorLabel"></div>
   <div id="toasts" aria-live="polite"></div>
   <noscript>SAKKATH requires JavaScript and WebGL.</noscript>
   <script type="module" src="/src/main.js"></script>

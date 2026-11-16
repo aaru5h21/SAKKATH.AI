@@ -14,7 +14,6 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CoreSphere } from './CoreSphere.js';
 import { OrbitalRings } from './OrbitalRings.js';
 import { ParticleField } from './ParticleField.js';
-import { Panels } from './Panels.js';
 
 export class SceneManager {
   constructor(container, state) {
@@ -59,9 +58,6 @@ export class SceneManager {
     this.field = new ParticleField();
     this.scene.add(this.field.group);
 
-    this.panels = new Panels(state);
-    this.scene.add(this.panels.group);
-
     // dev-only: ?hide=core|rings|field (comma-separated) for headless
     // visual QA of individual scene modules
     const hide = new URLSearchParams(location.search).get('hide') || '';
@@ -69,7 +65,6 @@ export class SceneManager {
       if (key === 'core') this.core.group.visible = false;
       else if (key === 'rings') this.rings.group.visible = false;
       else if (key === 'field') this.field.group.visible = false;
-      else if (key === 'panels') this.panels.group.visible = false;
     }
 
     // subtle key light for any standard materials added later
@@ -138,7 +133,6 @@ export class SceneManager {
     this.core.update(dt, elapsed, this.camera);
     this.rings.update(dt, elapsed);
     this.field.update(dt, elapsed, profile.ringSpeed);
-    this.panels.update(dt, elapsed, this.camera);
     if (this.onFrame) this.onFrame(dt, elapsed);
   }
 
@@ -170,7 +164,6 @@ export class SceneManager {
     this.core.dispose();
     this.rings.dispose();
     this.field.dispose();
-    this.panels.dispose();
     this.renderer.dispose();
   }
 }

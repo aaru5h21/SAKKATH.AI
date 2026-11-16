@@ -2,7 +2,7 @@
  * Panels — floating translucent holographic panels with live canvas content.
  *
  * Functional, not decorative: each panel renders real data (system status,
- * transcript, tool states, gesture telemetry) into a CanvasTexture.
+ * tool states, gesture telemetry) into a CanvasTexture.
  *
  * Interaction (driven by GestureUIBridge):
  *   open palm   → enable/disable interaction
@@ -58,8 +58,6 @@ void main() {
 `;
 
 const PANEL_DEFS = [
-  { id: 'chat',    title: 'COMM',    size: [1.9, 1.35], y:  0.75, color: new THREE.Color(0x5cffb1) },
-  { id: 'gestures',title: 'TRACK',   size: [1.9, 1.15], y: -0.75, color: new THREE.Color(0xa97bff) },
   { id: 'system',  title: 'SYSTEM',  size: [1.9, 1.25], y:  0.65, color: new THREE.Color(0x4de3ff) },
   { id: 'tools',   title: 'TOOLS',   size: [1.9, 1.25], y: -0.65, color: new THREE.Color(0xffc65c) },
 ];
@@ -320,28 +318,6 @@ function buildProviders(state) {
           : t.permission === 'SYSTEM' ? 'rgba(255,198,92,.9)'
             : 'rgba(120,255,190,.9)',
       }));
-    },
-    chat: () => {
-      const items = sys.transcript.slice(-9);
-      if (!items.length) return [{ text: 'waiting for input…', color: 'rgba(140,180,200,.7)' }];
-      return items.map((m) => ({
-        text: `${m.role === 'user' ? 'you' : 'j'}: ${m.text}`,
-        color: m.role === 'user' ? 'rgba(120, 235, 255, .95)' : 'rgba(140, 255, 200, .95)',
-      }));
-    },
-    gestures: () => {
-      const c = sys.cursor;
-      return [
-        { text: `state    ${sys.assistantState}`, color: 'rgba(170,230,255,.9)' },
-        { text: `gesture  ${sys.gesture}`, color: 'rgba(190,160,255,.95)' },
-        { text: `cursor   ${c.visible ? `${c.x.toFixed(2)} , ${c.y.toFixed(2)}` : 'lost'}`,
-          color: 'rgba(170,230,255,.9)' },
-        { text: `pinch    ${c.pinching ? 'ACTIVE' : '—'}`, color: c.pinching ? 'rgba(255,198,92,.95)' : 'rgba(140,180,200,.7)' },
-        { text: `hand     ${sys.handSide || '—'}`, color: 'rgba(170,230,255,.9)' },
-        { text: `events   ${sys.eventCount}`, color: 'rgba(140,180,200,.8)' },
-        { text: `latency  ${sys.latencyMs != null ? `${sys.latencyMs}ms` : '—'}`,
-          color: 'rgba(140,180,200,.8)' },
-      ];
     },
   };
 }
