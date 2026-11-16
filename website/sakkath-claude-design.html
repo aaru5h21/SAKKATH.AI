@@ -1,9 +1,9 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SAKKATH AI — Local Holographic Assistant</title>
+<title>SAKKATH AI â€” Local Holographic Assistant</title>
 <meta name="description" content="SAKKATH is a locally-run Jarvis-style AI assistant with a holographic Three.js HUD, voice, vision, tool calling, memory, and safety-first controls. Built by aaru5h21.">
 <meta name="theme-color" content="#111111">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -116,6 +116,12 @@ pre{margin:0;padding:18px;border-radius:16px;border:2px solid #3a3510;background
 code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .list{margin:0;padding-left:18px}.list li{margin:8px 0}
 
+.ptable{width:100%;border-collapse:collapse;margin:0 0 22px;font-size:15px}
+.ptable th,.ptable td{border:1px solid #3a3510;padding:10px 12px;text-align:left;vertical-align:top}
+.ptable th{background:#1a1808;color:var(--yellow);font-family:var(--display);font-weight:600}
+.band:not(.dark) .ptable th{background:var(--ink);color:var(--yellow);border-color:var(--ink)}
+.band:not(.dark) .ptable td{border-color:rgba(17,17,17,.25);background:rgba(255,244,184,.35)}
+.tscroll{overflow:auto;margin-bottom:10px}
 footer{display:flex;flex-wrap:wrap;gap:16px 28px;justify-content:space-between;align-items:center;margin-top:60px;padding-top:22px;border-top:1px solid #4a4318;font-size:14px;color:#cdbb55;position:relative}
 footer .links{display:flex;flex-wrap:wrap;gap:8px 20px}
 footer a{text-decoration:none} footer a:hover{text-decoration:underline}
@@ -157,9 +163,9 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
 
     <header class="hero">
       <div class="hero-copy">
-        <p class="eyebrow"><i></i>Local-first • Jarvis-style • Built by aaru5h21</p>
+        <p class="eyebrow"><i></i>Local-first â€¢ Jarvis-style â€¢ Built by aaru5h21</p>
         <h1>An AI that is genuinely <em>sakkath.</em></h1>
-        <p class="lede">SAKKATH is a locally-run personal AI assistant with a holographic Three.js HUD. Talk or type, reason through an LLM, call validated tools, control your desktop safely, and get spoken + visual responses — with voice, vision, memory, and reminders.</p>
+        <p class="lede">SAKKATH is a locally-run personal AI assistant with a holographic Three.js HUD. Talk or type, reason through an LLM, call validated tools, control your desktop safely, and get spoken + visual responses â€” with voice, vision, memory, and reminders.</p>
         <div class="cta">
           <a class="pill" href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">View Repository</a>
           <a class="pill ghost" href="#start">Get Started</a>
@@ -176,7 +182,7 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
         <div class="scan"></div>
         <div class="hud-meta">
           <span class="chip">STATE: STANDBY</span>
-          <span class="chip">VOICE • VISION • TOOLS</span>
+          <span class="chip">VOICE â€¢ VISION â€¢ TOOLS</span>
           <span class="chip">127.0.0.1:8765</span>
         </div>
       </div>
@@ -190,10 +196,10 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
 
 <div class="ticker" aria-hidden="true">
   <div class="track">
-    <span>sakkath</span><span class="kn">ಸಕ್ಕತ್</span><span>•</span><span>local AI assistant</span><span>•</span><span>holographic HUD</span><span>•</span><span>voice &amp; vision</span><span>•</span>
-    <span>sakkath</span><span class="kn">ಸಕ್ಕತ್</span><span>•</span><span>local AI assistant</span><span>•</span><span>holographic HUD</span><span>•</span><span>voice &amp; vision</span><span>•</span>
-    <span>sakkath</span><span class="kn">ಸಕ್ಕತ್</span><span>•</span><span>local AI assistant</span><span>•</span><span>holographic HUD</span><span>•</span><span>voice &amp; vision</span><span>•</span>
-    <span>sakkath</span><span class="kn">ಸಕ್ಕತ್</span><span>•</span><span>local AI assistant</span><span>•</span><span>holographic HUD</span><span>•</span><span>voice &amp; vision</span><span>•</span>
+    <span>sakkath</span><span class="kn">à²¸à²•à³à²•à²¤à³</span><span>â€¢</span><span>local AI assistant</span><span>â€¢</span><span>holographic HUD</span><span>â€¢</span><span>voice &amp; vision</span><span>â€¢</span>
+    <span>sakkath</span><span class="kn">à²¸à²•à³à²•à²¤à³</span><span>â€¢</span><span>local AI assistant</span><span>â€¢</span><span>holographic HUD</span><span>â€¢</span><span>voice &amp; vision</span><span>â€¢</span>
+    <span>sakkath</span><span class="kn">à²¸à²•à³à²•à²¤à³</span><span>â€¢</span><span>local AI assistant</span><span>â€¢</span><span>holographic HUD</span><span>â€¢</span><span>voice &amp; vision</span><span>â€¢</span>
+    <span>sakkath</span><span class="kn">à²¸à²•à³à²•à²¤à³</span><span>â€¢</span><span>local AI assistant</span><span>â€¢</span><span>holographic HUD</span><span>â€¢</span><span>voice &amp; vision</span><span>â€¢</span>
   </div>
 </div>
 
@@ -202,7 +208,7 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
     <div class="split">
       <div>
         <h2>Talk, act, and see it respond in real time.</h2>
-        <p class="sub">SAKKATH runs a full loop on your machine: transcript → memory context → LLM → validated tool calls → confirmation → execution → spoken and on-screen reply. The HUD state is driven entirely by backend events.</p>
+        <p class="sub">SAKKATH runs a full loop on your machine: transcript â†’ memory context â†’ LLM â†’ validated tool calls â†’ confirmation â†’ execution â†’ spoken and on-screen reply. The HUD state is driven entirely by backend events.</p>
         <p class="sub" style="margin-top:-18px">If a device or optional dependency is missing, capabilities degrade gracefully and the rest keeps running.</p>
       </div>
       <div>
@@ -210,8 +216,8 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
           <div class="chat-top"><svg viewBox="0 0 200 200" data-mark="yellow" data-simple="1"></svg>SAKKATH<small>concept preview</small></div>
           <div class="msgs">
             <div class="b me">open my workspace and remind me in 20 minutes to review logs</div>
-            <div class="b ai">Opening workspace. Reminder set for 20 minutes from now — I’ll announce it in the HUD and by voice. Anything else, Sir?</div>
-            <div class="b me">what’s on screen right now?</div>
+            <div class="b ai">Opening workspace. Reminder set for 20 minutes from now â€” Iâ€™ll announce it in the HUD and by voice. Anything else, Sir?</div>
+            <div class="b me">whatâ€™s on screen right now?</div>
             <div class="b ai">I can read the visible text with OCR after your confirmation. Shall I proceed?</div>
           </div>
         </div>
@@ -223,8 +229,8 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
 
 <div class="band dark" id="features">
   <div class="wrap pad">
-    <h2>What makes it <span class="kn">ಸಕ್ಕತ್</span></h2>
-    <p class="sub">Modular subsystems connected by a typed event bus and versioned WebSocket protocol — swap pieces without touching the rest.</p>
+    <h2>What makes it <span class="kn">à²¸à²•à³à²•à²¤à³</span></h2>
+    <p class="sub">Modular subsystems connected by a typed event bus and versioned WebSocket protocol â€” swap pieces without touching the rest.</p>
     <div class="cols">
       <div class="card"><span class="tag">Reasoning</span><h3>LLM + tool loop</h3><p>OpenAI-compatible providers with schema-validated, hand-written tools and structured results.</p></div>
       <div class="card"><span class="tag">Safety</span><h3>Permission gates</h3><p>Risk levels, explicit confirmations for dangerous actions, fail-closed timeouts, no eval/arbitrary shell.</p></div>
@@ -237,19 +243,19 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
 </div>
 
 <div class="band">
-  <div class="ghost" aria-hidden="true" lang="kn">ಸಕ್ಕತ್</div>
+  <div class="ghost" aria-hidden="true" lang="kn">à²¸à²•à³à²•à²¤à³</div>
   <div class="wrap meaning">
     <div class="dict">
       <div class="entry">
         <p class="word">sakkath</p>
-        <p class="kn" lang="kn">ಸಕ್ಕತ್</p>
-        <p class="pos">adjective · Kannada</p>
+        <p class="kn" lang="kn">à²¸à²•à³à²•à²¤à³</p>
+        <p class="pos">adjective Â· Kannada</p>
         <p class="def">Awesome. Superb. The kind of good that makes you say it twice.</p>
       </div>
       <div class="story">
         <h2>Local power, real control</h2>
         <p>SAKKATH is designed to be useful without being reckless: workspace-confined file ops, allow-listed argv-only commands, origin/auth checks, and secrets kept out of logs and config.</p>
-        <p>It’s your assistant on your machine — fast, modular, and genuinely <strong>sakkath</strong>.</p>
+        <p>Itâ€™s your assistant on your machine â€” fast, modular, and genuinely <strong>sakkath</strong>.</p>
       </div>
     </div>
   </div>
@@ -291,10 +297,44 @@ http://127.0.0.1:8765/</code></pre>
   </div>
 </div>
 
+<div class="band dark" id="pricing">
+  <div class="wrap pad">
+    <h2>Pricing</h2>
+    <p class="sub">Plans and usage credits for SAKKATH.</p>
+    <div class="tscroll">
+    <table class="ptable">
+      <thead><tr><th>Plan</th><th>India price</th><th>International price</th><th>Included usage</th><th>Best for</th></tr></thead>
+      <tbody>
+        <tr><td>Free trial</td><td>14 days</td><td>14 days</td><td>Full core features, limited connected accounts</td><td>Letting users experience the daily briefing, inbox triage, drafts, and scheduling loop</td></tr>
+        <tr><td>Solo</td><td>₹999/month</td><td>$12/month</td><td>1 user; 300 credits/month</td><td>Founders, freelancers, consultants, and solo operators</td></tr>
+        <tr><td>Pro</td><td>₹1,999/month</td><td>$24/month</td><td>1 user; 800 credits/month; priority processing</td><td>Busy founders and professionals who rely on Sakkath daily</td></tr>
+        <tr><td>Team</td><td>₹1,499/user/month</td><td>$18/user/month</td><td>2–10 users; 600 credits/user/month; shared workspace and admin controls</td><td>Small startups and agencies</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 style="font-family:var(--display);margin:10px 0 12px;font-size:28px">Credit costs</h3>
+    <div class="tscroll">
+    <table class="ptable">
+      <thead><tr><th>Action type</th><th>Suggested credit cost</th></tr></thead>
+      <tbody>
+        <tr><td>Daily briefing</td><td>1</td></tr>
+        <tr><td>Email summary or triage batch</td><td>1</td></tr>
+        <tr><td>Draft one email reply</td><td>2</td></tr>
+        <tr><td>Propose meeting times / create one event</td><td>2</td></tr>
+        <tr><td>Create one task or reminder</td><td>1</td></tr>
+        <tr><td>Meeting preparation brief</td><td>5</td></tr>
+        <tr><td>Extract action items from a meeting or long thread</td><td>5</td></tr>
+        <tr><td>Research brief with sources</td><td>8</td></tr>
+        <tr><td>Multi-step workflow across email, calendar, and tasks</td><td>10–20</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
 <div class="band" id="security">
   <div class="wrap pad">
     <h2>Security model</h2>
-    <p class="sub">Built to be capable and careful — every action is explicit, validated, and scoped.</p>
+    <p class="sub">Built to be capable and careful â€” every action is explicit, validated, and scoped.</p>
     <div class="cols">
       <div class="card light"><h3>No arbitrary execution</h3><p>Fixed tool set with JSON-schema args. No <code>eval</code>/<code>exec</code>; shell is argv-only and allow-listed.</p></div>
       <div class="card light"><h3>Confirm &amp; fail closed</h3><p>Dangerous/high-risk tools require explicit confirmation bound to the requesting client, with safe timeouts.</p></div>
@@ -308,7 +348,7 @@ http://127.0.0.1:8765/</code></pre>
         <a href="https://github.com/aaru5h21/SAKKATH.AI/blob/main/README.md" target="_blank" rel="noopener">README</a>
         <a href="https://github.com/aaru5h21/SAKKATH.AI/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
       </div>
-      <span>MIT © 2026 aaru5h21 · Made to be <span lang="kn">ಸಕ್ಕತ್</span></span>
+      <span>MIT Â© 2026 aaru5h21 Â· Made to be <span lang="kn">à²¸à²•à³à²•à²¤à³</span></span>
     </footer>
   </div>
 </div>
