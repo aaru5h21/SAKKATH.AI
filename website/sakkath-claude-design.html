@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SAKKATH AI — Local Holographic Assistant</title>
+<meta name="description" content="SAKKATH is a locally-run Jarvis-style AI assistant with a holographic Three.js HUD, voice, vision, tool calling, memory, and safety-first controls. Built by aaru5h21.">
+<meta name="theme-color" content="#111111">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Kannada:wght@700;800&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{
+  --yellow:#FFD60A; --ink:#111111; --paper:#FFF4B8; --soft:#f3e79c;
+  --cyan:#4de3ff; --violet:#a97bff; --mint:#5cffb1;
+  --display:'Space Grotesk','Inter',system-ui,sans-serif;
+  --kn:'Noto Sans Kannada','Space Grotesk',sans-serif;
+  --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box} html{scroll-behavior:smooth;overflow-x:clip}
+body{margin:0;background:var(--yellow);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6;overflow-x:clip;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto;position:relative}
+.band{position:relative;margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow:hidden}
+.band.dark{background:var(--ink);color:var(--yellow)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
+.dark :focus-visible{outline-color:var(--yellow)}
+.stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stars circle{animation:tw 4s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* nav */
+nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:22px;position:relative;z-index:3}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:-1px}
+.brand svg{width:40px;height:40px;flex:none}
+.navr{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.navlink{font-weight:600;font-size:15px;text-decoration:none}.navlink:hover{text-decoration:underline}
+.pill{display:inline-block;background:var(--ink);color:var(--yellow);text-decoration:none;font-weight:600;font-size:15px;padding:10px 18px;border-radius:999px;white-space:nowrap;transition:transform .2s,border-color .2s;border:2px solid var(--ink)}
+.pill:hover{transform:translateY(-2px)}
+.pill.ghost{background:transparent;color:var(--ink)}
+
+/* hero */
+.hero{position:relative;min-height:560px;display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:center;padding-block:30px 90px}
+.hero-copy{position:relative;z-index:2;max-width:560px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 22px;border:2px solid var(--ink);border-radius:999px;padding:6px 14px}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--ink);animation:tw 2s ease-in-out infinite}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(46px,7.5vw,96px);line-height:.92;letter-spacing:-0.055em;margin:0 0 22px}
+h1 em{font-style:normal;display:inline-block;margin-top:.15em;background:var(--ink);color:var(--yellow);padding:0 .14em .06em;border-radius:.14em;transform:rotate(-1.5deg)}
+.lede{font-size:clamp(17px,2vw,20px);max-width:34em;margin:0 0 26px}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.note{font-size:14px;margin:12px 0 0;opacity:.8}
+
+/* holographic visual */
+.hud{position:relative;min-height:420px;border:3px solid var(--ink);border-radius:30px;background:radial-gradient(120% 120% at 70% 20%, #162033 0%, #0b101a 45%, #070a12 100%);overflow:hidden;box-shadow:10px 10px 0 rgba(17,17,17,.85)}
+.hud:before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 30%,rgba(77,227,255,.16),transparent 55% 100%);animation:spin 18s linear infinite}
+.core{position:absolute;inset:0;display:grid;place-items:center}
+.sphere{width:180px;height:180px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eaffff 0%,#7eefff 18%,#1b6d8f 55%,#081522 100%);box-shadow:0 0 40px rgba(77,227,255,.5),0 0 120px rgba(77,227,255,.22),inset -18px -24px 40px rgba(0,0,0,.45);position:relative}
+.ring{position:absolute;border:1px solid rgba(122,233,255,.45);border-radius:50%;animation:pulse 6s ease-in-out infinite}
+.r1{width:270px;height:115px;transform:rotateX(68deg) rotateZ(12deg)}
+.r2{width:310px;height:145px;transform:rotateX(72deg) rotateZ(-24deg);animation-delay:-2s;border-color:rgba(169,123,255,.45)}
+.r3{width:230px;height:230px;border-style:dashed;opacity:.55;animation:spin 22s linear infinite reverse}
+.scan{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.04),rgba(255,255,255,.04) 1px,transparent 1px,transparent 4px);opacity:.18;mix-blend-mode:screen;pointer-events:none}
+.hud-meta{position:absolute;left:16px;right:16px;bottom:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.74rem;color:#c9f3ff}
+.chip{padding:5px 10px;border:1px solid rgba(122,233,255,.35);border-radius:999px;background:rgba(0,0,0,.35)}
+@keyframes spin{to{transform:rotate(360deg)}} @keyframes pulse{0%,100%{opacity:.45}50%{opacity:.95}}
+
+/* banner */
+.banner-wrap{margin:-20px 0 10px}
+.banner{display:block;width:100%;max-width:980px;border:3px solid var(--ink);border-radius:22px;box-shadow:8px 8px 0 rgba(17,17,17,.8)}
+
+/* ticker */
+.ticker{background:var(--ink);color:var(--yellow);overflow:hidden;padding-block:16px;margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));transform:rotate(-1deg);margin-top:-10px;position:relative;z-index:4}
+.track{display:flex;gap:0;width:max-content;animation:slide 38s linear infinite}
+.track span{font-family:var(--display);font-weight:700;font-size:clamp(22px,3.4vw,34px);letter-spacing:-.02em;white-space:nowrap;padding-right:28px}
+.track span.kn{font-family:var(--kn)}
+@keyframes slide{to{transform:translateX(-50%)}}
+
+section.pad{padding-block:90px}
+h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,5vw,58px);line-height:1;letter-spacing:-0.04em;margin:0 0 20px;text-wrap:balance}
+.sub{margin:0 0 34px;max-width:40em}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{background:var(--ink);border:2px solid var(--yellow);border-radius:26px;padding:28px;min-width:0;transition:background .25s,color .25s,transform .25s}
+.card:hover{background:var(--yellow);color:var(--ink);transform:translateY(-6px)}
+.card h3{font-family:var(--display);font-size:23px;letter-spacing:-.03em;margin:0 0 8px}
+.card p{margin:0;opacity:.88}
+.card.light{background:rgba(255,244,184,.45);border-color:var(--ink);color:var(--ink)}
+.card.light:hover{background:#fff3a8;color:var(--ink)}
+.tag{display:inline-block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-bottom:10px;opacity:.8}
+
+/* preview chat */
+.chat{background:var(--ink);color:var(--yellow);border-radius:30px;padding:22px;box-shadow:10px 10px 0 rgba(17,17,17,.9);transform:rotate(1.2deg);min-width:0}
+.chat-top{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid #3a3510;font-family:var(--display);font-weight:700;font-size:17px}
+.chat-top svg{width:28px;height:28px}
+.chat-top small{margin-left:auto;font-family:var(--body);font-weight:500;font-size:12px;opacity:.65}
+.msgs{display:flex;flex-direction:column;gap:12px;padding-top:18px}
+.b{max-width:88%;padding:12px 16px;border-radius:20px;font-size:15.5px;line-height:1.45}
+.b.me{align-self:flex-end;background:var(--yellow);color:var(--ink);border-bottom-right-radius:6px}
+.b.ai{align-self:flex-start;background:#26230d;color:var(--soft);border-bottom-left-radius:6px}
+.cap{font-size:12.5px;opacity:.7;margin:20px 0 0;text-align:center}
+
+/* meaning */
+.meaning{padding-block:100px}
+.ghost{position:absolute;right:-20px;top:50%;transform:translateY(-52%);font-family:var(--kn);font-weight:800;font-size:clamp(200px,38vw,500px);line-height:1;color:transparent;-webkit-text-stroke:3px rgba(17,17,17,.13);user-select:none;pointer-events:none;white-space:nowrap}
+.dict{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center}
+.entry{background:var(--ink);color:var(--yellow);border-radius:30px;padding:38px;min-width:0;transform:rotate(-1.5deg)}
+.entry .word{font-family:var(--display);font-weight:700;font-size:clamp(42px,7vw,72px);letter-spacing:-.05em;line-height:1;margin:0}
+.entry .kn{font-family:var(--kn);font-weight:700;font-size:clamp(28px,4vw,42px);margin:10px 0 18px}
+.entry .pos{font-style:italic;opacity:.7;margin:0 0 6px;font-size:15px}
+.entry .def{margin:0;font-size:20px}
+.story p{margin:0 0 16px;max-width:32em;font-size:18px}
+
+pre{margin:0;padding:18px;border-radius:16px;border:2px solid #3a3510;background:#0e0d08;color:#fff2a8;overflow:auto;font-size:.88rem;line-height:1.5}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.list{margin:0;padding-left:18px}.list li{margin:8px 0}
+
+footer{display:flex;flex-wrap:wrap;gap:16px 28px;justify-content:space-between;align-items:center;margin-top:60px;padding-top:22px;border-top:1px solid #4a4318;font-size:14px;color:#cdbb55;position:relative}
+footer .links{display:flex;flex-wrap:wrap;gap:8px 20px}
+footer a{text-decoration:none} footer a:hover{text-decoration:underline}
+
+@media (max-width:960px){
+  .hero,.split,.dict{grid-template-columns:minmax(0,1fr)}
+  .hud{min-height:360px;order:-1}
+  .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .cols{grid-template-columns:minmax(0,1fr)}
+  .navr .navlink{display:none}
+  section.pad{padding-block:72px}
+  .ghost{opacity:.5;right:-40px}
+  .banner-wrap{margin-top:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .hud:before,.r3,.track,.stars circle,.eyebrow i{animation:none}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<div class="band" id="top" style="padding-bottom:0">
+  <svg class="stars" data-stars="ink" data-n="60" aria-hidden="true"></svg>
+  <div class="wrap">
+    <nav aria-label="Main">
+      <a class="brand" href="#top" aria-label="SAKKATH home">
+        <svg viewBox="0 0 200 200" role="img" aria-label="SAKKATH mark" data-mark="ink" data-simple="1"></svg>
+        sakkath
+      </a>
+      <span class="navr">
+        <a class="navlink" href="#features">Features</a>
+        <a class="navlink" href="#start">Quick start</a>
+        <a class="navlink" href="#security">Security</a>
+        <a class="pill" href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">GitHub</a>
+      </span>
+    </nav>
+
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><i></i>Local-first • Jarvis-style • Built by aaru5h21</p>
+        <h1>An AI that is genuinely <em>sakkath.</em></h1>
+        <p class="lede">SAKKATH is a locally-run personal AI assistant with a holographic Three.js HUD. Talk or type, reason through an LLM, call validated tools, control your desktop safely, and get spoken + visual responses — with voice, vision, memory, and reminders.</p>
+        <div class="cta">
+          <a class="pill" href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">View Repository</a>
+          <a class="pill ghost" href="#start">Get Started</a>
+        </div>
+        <p class="note">Runs on your machine: Python asyncio backend + WebGL frontend over WebSocket.</p>
+      </div>
+      <div class="hud" aria-hidden="true">
+        <div class="core">
+          <div class="ring r3"></div>
+          <div class="ring r1"></div>
+          <div class="ring r2"></div>
+          <div class="sphere"></div>
+        </div>
+        <div class="scan"></div>
+        <div class="hud-meta">
+          <span class="chip">STATE: STANDBY</span>
+          <span class="chip">VOICE • VISION • TOOLS</span>
+          <span class="chip">127.0.0.1:8765</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="banner-wrap">
+      <img class="banner" src="assets/sakkath-youtube-banner.png" alt="SAKKATH AI banner">
+    </div>
+  </div>
+</div>
+
+<div class="ticker" aria-hidden="true">
+  <div class="track">
+    <span>sakkath</span><span class="kn">ಸಕ್ಕತ್</span><span>•</span><span>local AI assistant</span><span>•</span><span>holographic HUD</span><span>•</span><span>voice &amp; vision</span><span>•</span>
+    <span>sakkath</span><span class="kn">ಸಕ್ಕತ್</span><span>•</span><span>local AI assistant</span><span>•</span><span>holographic HUD</span><span>•</span><span>voice &amp; vision</span><span>•</span>
+    <span>sakkath</span><span class="kn">ಸಕ್ಕತ್</span><span>•</span><span>local AI assistant</span><span>•</span><span>holographic HUD</span><span>•</span><span>voice &amp; vision</span><span>•</span>
+    <span>sakkath</span><span class="kn">ಸಕ್ಕತ್</span><span>•</span><span>local AI assistant</span><span>•</span><span>holographic HUD</span><span>•</span><span>voice &amp; vision</span><span>•</span>
+  </div>
+</div>
+
+<div class="band">
+  <div class="wrap pad">
+    <div class="split">
+      <div>
+        <h2>Talk, act, and see it respond in real time.</h2>
+        <p class="sub">SAKKATH runs a full loop on your machine: transcript → memory context → LLM → validated tool calls → confirmation → execution → spoken and on-screen reply. The HUD state is driven entirely by backend events.</p>
+        <p class="sub" style="margin-top:-18px">If a device or optional dependency is missing, capabilities degrade gracefully and the rest keeps running.</p>
+      </div>
+      <div>
+        <div class="chat" role="img" aria-label="Sample interaction with SAKKATH">
+          <div class="chat-top"><svg viewBox="0 0 200 200" data-mark="yellow" data-simple="1"></svg>SAKKATH<small>concept preview</small></div>
+          <div class="msgs">
+            <div class="b me">open my workspace and remind me in 20 minutes to review logs</div>
+            <div class="b ai">Opening workspace. Reminder set for 20 minutes from now — I’ll announce it in the HUD and by voice. Anything else, Sir?</div>
+            <div class="b me">what’s on screen right now?</div>
+            <div class="b ai">I can read the visible text with OCR after your confirmation. Shall I proceed?</div>
+          </div>
+        </div>
+        <p class="cap">Illustrative interaction. Actions are tool-gated and confirmations are required for risky operations.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="band dark" id="features">
+  <div class="wrap pad">
+    <h2>What makes it <span class="kn">ಸಕ್ಕತ್</span></h2>
+    <p class="sub">Modular subsystems connected by a typed event bus and versioned WebSocket protocol — swap pieces without touching the rest.</p>
+    <div class="cols">
+      <div class="card"><span class="tag">Reasoning</span><h3>LLM + tool loop</h3><p>OpenAI-compatible providers with schema-validated, hand-written tools and structured results.</p></div>
+      <div class="card"><span class="tag">Safety</span><h3>Permission gates</h3><p>Risk levels, explicit confirmations for dangerous actions, fail-closed timeouts, no eval/arbitrary shell.</p></div>
+      <div class="card"><span class="tag">Voice</span><h3>Speak &amp; listen</h3><p>Mic capture, VAD, wake word, local STT (faster-whisper) and TTS with barge-in.</p></div>
+      <div class="card"><span class="tag">Vision</span><h3>Gestures &amp; OCR</h3><p>Camera hand tracking (pinch/swipe/fist) drives the HUD; screen OCR reads/locates text when confirmed.</p></div>
+      <div class="card"><span class="tag">Interface</span><h3>Holographic HUD</h3><p>Three.js core sphere, orbital rings, particles, bloom, and audio-reactive visuals.</p></div>
+      <div class="card"><span class="tag">Memory</span><h3>Context &amp; reminders</h3><p>SQLite + FTS for history/facts/preferences plus natural-language one-off and repeating reminders.</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="band">
+  <div class="ghost" aria-hidden="true" lang="kn">ಸಕ್ಕತ್</div>
+  <div class="wrap meaning">
+    <div class="dict">
+      <div class="entry">
+        <p class="word">sakkath</p>
+        <p class="kn" lang="kn">ಸಕ್ಕತ್</p>
+        <p class="pos">adjective · Kannada</p>
+        <p class="def">Awesome. Superb. The kind of good that makes you say it twice.</p>
+      </div>
+      <div class="story">
+        <h2>Local power, real control</h2>
+        <p>SAKKATH is designed to be useful without being reckless: workspace-confined file ops, allow-listed argv-only commands, origin/auth checks, and secrets kept out of logs and config.</p>
+        <p>It’s your assistant on your machine — fast, modular, and genuinely <strong>sakkath</strong>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="band dark" id="start">
+  <div class="wrap pad">
+    <h2>Quick start</h2>
+    <p class="sub">Backend serves the HUD and WebSocket endpoint on the same port. Microphone/camera are optional.</p>
+    <div class="split">
+      <div>
+        <h3 style="font-family:var(--display);margin:0 0 10px">Install &amp; configure</h3>
+<pre><code># backend
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env  # set HACKCLUB_API_KEY etc.
+
+# frontend dependency
+cd ../frontend
+npm install</code></pre>
+      </div>
+      <div>
+        <h3 style="font-family:var(--display);margin:0 0 10px">Run</h3>
+<pre><code># from repo root
+python run_sakkath.py
+# or: cd backend && python -m sakkath
+
+# open HUD
+http://127.0.0.1:8765/</code></pre>
+        <ul class="list" style="margin-top:14px;color:var(--soft)">
+          <li><code>--no-voice</code> / <code>--no-vision</code> to disable devices</li>
+          <li><code>--print-config</code> / <code>--list-tools</code> for inspection</li>
+          <li>Onboarding wizard helps pick provider/model on first run</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="band" id="security">
+  <div class="wrap pad">
+    <h2>Security model</h2>
+    <p class="sub">Built to be capable and careful — every action is explicit, validated, and scoped.</p>
+    <div class="cols">
+      <div class="card light"><h3>No arbitrary execution</h3><p>Fixed tool set with JSON-schema args. No <code>eval</code>/<code>exec</code>; shell is argv-only and allow-listed.</p></div>
+      <div class="card light"><h3>Confirm &amp; fail closed</h3><p>Dangerous/high-risk tools require explicit confirmation bound to the requesting client, with safe timeouts.</p></div>
+      <div class="card light"><h3>Scoped access</h3><p>Loopback by default, origin/auth checks, workspace-confined files, URL restrictions, and secret redaction.</p></div>
+    </div>
+
+    <footer>
+      <span class="brand" style="font-size:20px"><svg viewBox="0 0 200 200" role="img" aria-label="SAKKATH mark" data-mark="ink" data-simple="1" style="width:30px;height:30px"></svg>sakkath</span>
+      <div class="links">
+        <a href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/aaru5h21/SAKKATH.AI/blob/main/README.md" target="_blank" rel="noopener">README</a>
+        <a href="https://github.com/aaru5h21/SAKKATH.AI/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
+      </div>
+      <span>MIT © 2026 aaru5h21 · Made to be <span lang="kn">ಸಕ್ಕತ್</span></span>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function(){
+  /* marks: simplified procedural galaxy (inspired by Claude page design) */
+  var phi = 0.45;
+  function hash(n){ var v = Math.sin(n*12.9898)*43758.5453; return v - Math.floor(v); }
+  function scatter(o){
+    var out=[]; for(var k=0;k<2;k++){ var a0=phi+(o.off||0)+k*Math.PI;
+      for(var i=1;i<=o.n;i++){ var t=Math.min(1,(i+hash(i+o.seed+k*50)*0.8)/o.n);
+        var rad=o.r0+(o.r1-o.r0)*t+(hash(i+o.seed+100+k*50)-0.5)*o.jit*(0.4+t);
+        var a=a0+o.twist*Math.pow(t,0.85)+(hash(i+o.seed+200+k*50)-0.5)*0.16;
+        out.push([100+rad*Math.cos(a),100+rad*Math.sin(a),o.d*(1.2-0.7*t)*(0.6+0.8*hash(i+o.seed+300+k*50))]); } }
+    return out;
+  }
+  function bar(n,seed,size){ var out=[]; for(var i=0;i<=n;i++){ var t=(i/n)*2-1,x0=t*28,y0=(hash(i+seed)*2-1)*6;
+    out.push([100+x0*Math.cos(phi)-y0*Math.sin(phi),100+x0*Math.sin(phi)+y0*Math.cos(phi),size-1.6*Math.abs(t)]);} return out; }
+  var simple = scatter({n:30,seed:21,r0:28,r1:88,twist:3.7,jit:4,d:6.2})
+    .concat(scatter({n:12,seed:61,r0:28,r1:60,twist:3.0,jit:3,off:Math.PI/2,d:4.6}))
+    .concat(bar(8,5,7));
+  function paint(el){ var fill=el.getAttribute('data-mark')==='yellow'?'#FFD60A':'#111111'; var s='';
+    for(var i=0;i<simple.length;i++){ s+='<circle cx="'+simple[i][0].toFixed(1)+'" cy="'+simple[i][1].toFixed(1)+'" r="'+simple[i][2].toFixed(1)+'" fill="'+fill+'"/>'; }
+    s+='<circle cx="100" cy="100" r="14" fill="'+fill+'"/>'; el.innerHTML=s; }
+  var marks=document.querySelectorAll('[data-mark]'); for(var m=0;m<marks.length;m++){ paint(marks[m]); }
+
+  /* star fields */
+  var fields=document.querySelectorAll('[data-stars]');
+  for(var f=0;f<fields.length;f++){ var el=fields[f], n=+el.getAttribute('data-n')||60, fill=el.getAttribute('data-stars')==='yellow'?'#FFD60A':'#111111', s='';
+    el.setAttribute('viewBox','0 0 1000 600'); el.setAttribute('preserveAspectRatio','none');
+    for(var i=0;i<n;i++){ var x=hash(i+f*300+11)*1000, y=hash(i+f*300+77)*600, r=0.8+2.4*Math.pow(hash(i+f*300+140),3);
+      var delay=(hash(i+f*300+9)*4).toFixed(1);
+      s+='<circle cx="'+x.toFixed(0)+'" cy="'+y.toFixed(0)+'" r="'+r.toFixed(1)+'" fill="'+fill+'" opacity="'+(fill==='#111111'?0.45:0.75)+'" style="animation-delay:-'+delay+'s"/>'; }
+    el.innerHTML=s; }
+})();
+</script>
+</body>
+</html>
