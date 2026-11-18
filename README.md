@@ -9,6 +9,8 @@ straight from the backend. Every subsystem talks only through a typed event bus 
 WebSocket protocol, so any piece (STT engine, database, renderer) can be swapped
 without touching the rest. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full design.
 
+**Repository:** [github.com/aaru5h21/SAKKATH.AI](https://github.com/aaru5h21/SAKKATH.AI)
+
 ---
 
 ## Features
@@ -88,7 +90,22 @@ Sakkath/
     └── src/               # ws client, event bus, scene/, shaders/, audio/, hand/
 ```
 
+## Download
+
+SAKKATH is currently distributed as source code (no prebuilt installer or app bundle yet).
+
+- **Download ZIP (no Git required):** open the [repository](https://github.com/aaru5h21/SAKKATH.AI), click **Code → Download ZIP**, then extract the folder.
+- **Clone with Git** (recommended if you want to pull updates):
+  ```bash
+  git clone https://github.com/aaru5h21/SAKKATH.AI.git
+  cd SAKKATH.AI
+  ```
+- **Releases:** check [GitHub Releases](https://github.com/aaru5h21/SAKKATH.AI/releases) for any future packaged downloads.
+
+After downloading, continue with [Requirements](#requirements-details) and [Quick start](#quick-start). `backend/models/hand_landmarker.task` is included for hand tracking. You can also run from the repo root with `python run_sakkath.py` after installing dependencies.
+
 ## Requirements
+<a id="requirements-details"></a>
 
 - **Python 3.11+** (developed on 3.12)
 - **Node.js 18+** — only to install Three.js locally and to run the frontend tests
@@ -120,9 +137,15 @@ cd ../backend
 python -m sakkath
 ```
 
+Alternatively, after steps 1–3, run from the repository root:
+
+```bash
+python run_sakkath.py
+```
+
 Then open **http://127.0.0.1:8765/** in your browser. The backend serves the frontend
 and the WebSocket endpoint (`/ws`) on the same port. Three.js is installed by npm and
-served from `frontend/node_modules`; re-run `npm install` after dependency changes.
+served from `frontend/node_modules`; re-run `npm install` after dependency changes. To update a Git clone later, run `git pull` and repeat dependency install steps if needed.
 
 Frontend tests use the same local install:
 

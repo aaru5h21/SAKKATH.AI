@@ -299,19 +299,15 @@ class Orchestrator:
                 "assistant", text, metadata={"source": "reminder"})
         except Exception:  # pragma: no cover - announcements must not fail
             log.warning("could not store reminder announcement", exc_info=True)
-        if speak and self.voice is not None and self.voice.available:
+        if speak:
             await self.bus.publish(Topics.VOICE_SPEAK, {"text": text},
                                    source="orchestrator", correlation_id=cid)
         elif not self._busy:
             await self._set_state(AssistantState.IDLE)
 
     async def _speak(self, text: str, cid: str) -> None:
-        if self.voice is not None and self.voice.available:
-            await self.bus.publish(Topics.VOICE_SPEAK, {"text": text},
-                                   source="orchestrator", correlation_id=cid)
-            return
-        # No audio path: settle back to IDLE so the UI doesn't hang in THINKING.
-        await self._set_state(AssistantState.IDLE)
+        await self.bus.publish(Topics.VOICE_SPEAK, {"text": text},
+                               source="orchestrator", correlation_id=cid)
 
     async def _set_state(self, state: str) -> None:
         if state == self.state:

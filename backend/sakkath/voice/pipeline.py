@@ -16,6 +16,7 @@ publishes ``voice.skipped`` with a reason instead of silently pretending.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from typing import Any
 
@@ -35,6 +36,26 @@ from sakkath.voice.wake import WakeWordDetector
 log = get_logger("voice.pipeline")
 
 ANALYSIS_PERIOD = 1.0 / 30.0   # audio.frame rate
+SPEECH_LINE_MAX = 180
+
+
+def _speech_lines(text: str, max_chars: int = SPEECH_LINE_MAX) -> list[str]:
+    parts = [part.strip() for part in re.split(r"[\r\n]+", text) if part.strip()]
+    lines: list[str] = []
+    for part in parts:
+        for sentence in re.split(r"(?<=[.!?;:])\s+", part):
+            sentence = sentence.strip()
+            if not sentence:
+                continue
+            while len(sentence) > max_chars:
+                cut = sentence.rfind(" ", 0, max_chars)
+                if cut < max_chars // 2:
+                    cut = max_chars
+                lines.append(sentence[:cut].strip())
+                sentence = sentence[cut:].strip()
+            if sentence:
+                lines.append(sentence)
+    return lines
 
 
 class VoicePipeline:
@@ -73,6 +94,10 @@ class VoicePipeline:
         self._subs: list[str] = []
         self.available = False
         self.unavailable_reason: str | None = None
+        self._subs.append(self.bus.subscribe(Topics.VOICE_SPEAK, self._on_speak,
+                                             source="voice"))
+        self._subs.append(self.bus.subscribe(Topics.ASSISTANT_STOP, self._on_stop,
+                                             source="voice"))
 
     # ------------------------------------------------------------------ life
     async def start(self) -> None:
@@ -106,15 +131,16 @@ class VoicePipeline:
 
         self.available = True
         self._running = True
-        self._subs.append(self.bus.subscribe(Topics.VOICE_SPEAK, self._on_speak,
-                                             source="voice"))
-        self._subs.append(self.bus.subscribe(Topics.ASSISTANT_STOP, self._on_stop,
-                                             source="voice"))
         self._task = asyncio.create_task(self._capture_loop(), name="voice-capture")
         log.info("voice pipeline started", extra={
             "stt": self.stt.name, "tts": self.tts.name,
             "wake_words": ",".join(self.voice_cfg.wake_words),
         })
+
+    async def _ensure_tts(self) -> TTSProvider:
+        if self.tts is None:
+            self.tts = await asyncio.to_thread(build_tts, self.settings)
+        return self.tts
 
     async def preload(self) -> None:
         """Warm the STT/TTS caches in the background so the first MIC enable is
@@ -156,23 +182,25 @@ class VoicePipeline:
                 pass
             self._stt_task = None
         self._stt_busy = False
-        for sub in self._subs:
-            self.bus.unsubscribe(sub)
-        self._subs.clear()
         await self.mic.stop()
-        await self.player.close()
         if self.stt:
             await self.stt.close()
-        if self.tts:
-            await self.tts.close()
+            self.stt = None
         self.available = False
-        log.info("voice pipeline stopped")
+        log.info("microphone stopped (speech output stays available)")
 
     async def _cleanup_partial(self) -> None:
         await self.mic.stop()
         if self.stt:
             await self.stt.close()
             self.stt = None
+
+    async def dispose(self) -> None:
+        await self.stop()
+        for sub in self._subs:
+            self.bus.unsubscribe(sub)
+        self._subs.clear()
+        await self.player.close()
         if self.tts:
             await self.tts.close()
             self.tts = None
@@ -375,16 +403,46 @@ class VoicePipeline:
         if not text:
             await self._set_state(AssistantState.IDLE)
             return
-        if not self.available or self.tts is None:
-            log.info("cannot speak (voice unavailable)", extra={"text": text[:60]})
+        lines = _speech_lines(text)
+        if not lines:
             await self._set_state(AssistantState.IDLE)
             return
 
-        # SPEAKING before synthesis so a user talking over the (slow) model
-        # counts as barge-in instead of being ignored.
         await self._set_state(AssistantState.SPEAKING)
+        player_open = False
         try:
-            samples, rate = await self.tts.synthesize(text)
+            tts = await self._ensure_tts()
+            for index, line in enumerate(lines):
+                if self.state != AssistantState.SPEAKING:
+                    return
+                await self.bus.publish(Topics.VOICE_LINE, {
+                    "text": line, "index": index, "total": len(lines),
+                }, source="voice")
+                if self.state != AssistantState.SPEAKING:
+                    return
+                samples, rate = await tts.synthesize(line)
+                if self.state != AssistantState.SPEAKING:
+                    return
+                if not player_open:
+                    await self.player.open(rate)
+                    player_open = True
+                if self.state != AssistantState.SPEAKING:
+                    return
+                analyser = AudioAnalyser(rate)
+                chunk_size = max(1, int(rate * 0.05))
+                offset = 0
+                while offset < len(samples):
+                    chunk = samples[offset:offset + chunk_size]
+                    offset += chunk_size
+                    analysis = analyser.analyse(chunk)
+                    analysis["source"] = "tts"
+                    await self.bus.publish(Topics.AUDIO_FRAME, analysis, source="voice")
+                    if not await self.player.write(chunk):
+                        break
+                if self.state != AssistantState.SPEAKING:
+                    return
+                if index < len(lines) - 1:
+                    await asyncio.sleep(0.12)
         except NotConfiguredError as exc:
             await self.bus.publish(Topics.VOICE_SKIPPED, {"reason": exc.message},
                                    source="voice")
@@ -397,42 +455,9 @@ class VoicePipeline:
             await self._set_state(AssistantState.ERROR)
             await self._set_state(AssistantState.IDLE)
             return
-
-        if self.state != AssistantState.SPEAKING:
-            log.info("speech cancelled while synthesising")
-            return
-
-        try:
-            await self.player.open(rate)
-        except VoiceError as exc:
-            log.warning("playback failed", extra={"error": exc.message})
-            await self.bus.publish(Topics.VOICE_ERROR, {"error": exc.message},
-                                   source="voice")
-            await self.player.close()
-            await self._set_state(AssistantState.IDLE)
-            return
-        if self.state != AssistantState.SPEAKING:
-            # Barge-in landed while the output stream was opening (open()
-            # clears the cancel flag), so stop before writing a single frame.
-            log.info("speech cancelled before playback")
-            await self.player.close()
-            return
-
-        try:
-            analyser = AudioAnalyser(rate)
-            chunk_size = max(1, int(rate * 0.05))   # 50 ms → 20 analysis frames/s
-            offset = 0
-            while offset < len(samples):
-                chunk = samples[offset:offset + chunk_size]
-                offset += chunk_size
-                analysis = analyser.analyse(chunk)
-                analysis["source"] = "tts"
-                await self.bus.publish(Topics.AUDIO_FRAME, analysis, source="voice")
-                if not await self.player.write(chunk):
-                    log.info("playback cancelled (barge-in)")
-                    break
         finally:
-            await self.player.close()
+            if player_open:
+                await self.player.close()
 
         self._conversation_open_until = time.monotonic() + 30.0
         if self.state == AssistantState.SPEAKING:

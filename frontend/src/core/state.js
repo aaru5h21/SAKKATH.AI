@@ -3,11 +3,13 @@
  * Pure data + change notification; no rendering, no network.
  */
 import { EventBus } from './bus.js';
+import { readCharacter, storeCharacter } from './buddies.js';
 
 export class AppState {
   constructor() {
     this.bus = new EventBus();
     this.assistantState = 'IDLE';
+    this.character = readCharacter();
     this.connected = false;
     this.authed = false;
     this.voiceAvailable = null;
@@ -29,6 +31,13 @@ export class AppState {
     if (state === this.assistantState) return;
     this.assistantState = state;
     this.bus.emit('state.assistant', state);
+  }
+
+  setCharacter(id) {
+    if (id === this.character) return;
+    this.character = id;
+    storeCharacter(id);
+    this.bus.emit('state.character', id);
   }
 
   pushTranscript(entry) {

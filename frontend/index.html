@@ -4,99 +4,242 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>SAKKATH // MARK-01</title>
+  <title>SAKKATH.AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Hanken+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Kannada:wght@600&display=swap">
   <style>
     :root {
-      --cyan: #4de3ff;
-      --cyan-dim: rgba(77, 227, 255, 0.32);
-      --panel: rgba(3, 12, 20, 0.72);
-      --line: rgba(77, 227, 255, 0.18);
-      --text: #d8f6ff;
-      --muted: #7498a8;
+      --bg: #0c0b09;
+      --panel: #16140f;
+      --line: #2c281a;
+      --fg: #fff4d6;
+      --mute: #b9ad8a;
+      --brand: #FFD60A;
+      --accent: #5ED3F3;
+      --cyan: var(--accent);
+      --cyan-rgb: 94, 211, 243;
+      --cyan-dim: rgba(var(--cyan-rgb), 0.32);
+      --text: var(--fg);
+      --muted: var(--mute);
+      --display: 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif;
+      --body: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+      color-scheme: dark;
     }
     * { box-sizing: border-box; }
     html, body {
       width: 100%; height: 100%; margin: 0; overflow: hidden;
-      background: #02040a; color: var(--text);
-      font-family: Consolas, "SFMono-Regular", ui-monospace, monospace;
+      background: radial-gradient(70% 55% at 50% 40%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%), var(--bg);
+      color: var(--text); font-family: var(--body); transition: background 0.5s;
     }
     #app { position: fixed; inset: 0; }
     #app canvas { display: block; width: 100%; height: 100%; }
     #hud {
-      position: fixed; inset: 0; pointer-events: none;
-      display: grid; grid-template-rows: auto 1fr auto; padding: 22px 26px;
+      position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto;
+      gap: 12px; pointer-events: none;
+      padding-block: 14px;
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
     }
-    #hud button, #hud input { pointer-events: auto; font: inherit; }
-    .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
-    .brand { letter-spacing: 0.34em; font-size: 13px; color: var(--cyan); text-shadow: 0 0 18px var(--cyan-dim); }
-    .brand small { display: block; margin-top: 5px; letter-spacing: 0.18em; color: var(--muted); font-size: 10px; }
-    .controls { display: flex; gap: 8px; }
+    #hud button, #hud input, #hud form, #hud nav { pointer-events: auto; font: inherit; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .brand {
+      font-family: var(--mono); font-weight: 700; font-size: 13px;
+      letter-spacing: 0.14em; text-transform: uppercase; color: var(--brand);
+    }
+    .brand span { color: var(--mute); }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; }
     .chip {
-      border: 1px solid var(--line); background: var(--panel); color: var(--muted);
-      padding: 7px 11px; border-radius: 3px; cursor: pointer; letter-spacing: 0.12em; font-size: 11px;
+      font-family: var(--mono); font-weight: 500; font-size: 11px;
+      letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg);
+      background: rgba(22, 20, 15, 0.75); border: 1px solid var(--line);
+      border-radius: 999px; padding: 7px 12px; min-height: 32px;
+      cursor: pointer; backdrop-filter: blur(6px);
     }
-    .chip.on { color: #06151b; background: var(--cyan); border-color: var(--cyan); }
+    .chip:hover { border-color: var(--accent); }
+    .chip.on, .chip[aria-pressed="true"] {
+      color: #0c0b09; background: var(--accent); border-color: var(--accent);
+    }
     .chip.none { opacity: 0.55; }
-    #coreReadout {
-      position: fixed; right: 26px; bottom: 22px; z-index: 18;
-      max-width: min(360px, 70vw); text-align: right; pointer-events: none;
-      text-shadow: 0 0 22px rgba(0, 0, 0, 0.85);
+    #hud button:focus-visible, #hud input:focus-visible {
+      outline: 2px solid var(--fg); outline-offset: 2px;
+    }
+    .mid { display: flex; align-items: flex-start; min-height: 0; }
+    #coreReadout { display: flex; flex-direction: column; gap: 4px; max-width: 360px; }
+    .readout-label {
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.16em;
+      color: var(--mute); text-transform: uppercase;
     }
     #coreState {
-      font-size: clamp(22px, 3.4vw, 38px); line-height: 1; letter-spacing: 0.16em;
-      font-weight: 600; color: var(--cyan);
+      margin: 0; font-family: var(--display); font-weight: 800;
+      font-size: clamp(26px, 5vw, 44px); line-height: 1; letter-spacing: -0.01em;
+      color: var(--accent); transition: color 0.4s;
     }
-    #coreLine {
-      margin-top: 7px; margin-left: auto; max-width: 360px;
-      color: var(--muted); font-size: 11px; line-height: 1.4; letter-spacing: 0.1em;
-      min-height: 1.2em;
+    #coreLine { margin: 0; color: var(--mute); font-size: 14px; line-height: 1.4; }
+    .state-chips { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; pointer-events: auto; }
+    .state-chips .chip { cursor: default; min-height: 28px; padding: 5px 10px; }
+    .state-chips .chip.active {
+      color: #0c0b09; background: var(--accent); border-color: var(--accent);
     }
-    .bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+    .bottom {
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      width: 100%; max-width: 860px; margin: 0 auto;
+    }
+    .buddy-stack { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+    .who {
+      position: fixed; left: max(18px, env(safe-area-inset-left, 0px));
+      bottom: max(18px, env(safe-area-inset-bottom, 0px)); z-index: 24;
+      display: grid; gap: 2px; max-width: min(330px, 30vw);
+      padding: 10px 14px; text-align: left;
+      border-left: 2px solid var(--accent); border-radius: 4px;
+      background: rgba(10, 9, 0, 0.72); backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    #buddyName {
+      font-family: var(--display); font-weight: 800; font-size: 25px;
+      line-height: 1; color: var(--accent);
+    }
+    #buddyKn {
+      font-style: normal; font-family: 'Noto Sans Kannada', sans-serif;
+      font-weight: 600; font-size: 16px; color: var(--mute);
+    }
+    #buddyRole { font-size: 13px; line-height: 1.35; color: var(--mute); }
+    #caption {
+      min-height: 3.2em; margin: 0; text-align: center;
+      font-size: clamp(19px, 2.9vw, 25px); line-height: 1.4; font-weight: 600;
+      text-wrap: balance; max-width: 34em;
+    }
+    #meta {
+      display: flex; gap: 10px; align-items: center; justify-content: center;
+      flex-wrap: wrap; min-height: 34px;
+    }
+    #meta .chip { cursor: default; pointer-events: auto; }
     #confirmCard {
-      display: none; width: min(380px, 90vw); border: 1px solid rgba(255, 198, 92, 0.45);
-      background: rgba(20, 14, 2, 0.88); padding: 14px 16px; border-radius: 4px;
-      box-shadow: 0 0 42px rgba(255, 198, 92, 0.12);
+      display: none; position: fixed; right: max(22px, env(safe-area-inset-right, 0px));
+      bottom: 88px; z-index: 30; width: min(380px, 90vw); pointer-events: auto;
+      border: 1px solid rgba(255, 214, 10, 0.45);
+      background: rgba(20, 14, 2, 0.94); padding: 14px 16px;
+      border-radius: 8px; box-shadow: 0 0 42px rgba(255, 198, 92, 0.16);
     }
     #confirmCard.show { display: block; }
-    #confirmCard h2 { margin: 0 0 7px; font-size: 12px; letter-spacing: 0.2em; color: #ffc65c; }
+    #confirmCard h2 {
+      margin: 0 0 7px; font-size: 12px; letter-spacing: 0.2em; color: #ffc65c;
+    }
     #confirmDesc { font-size: 13px; line-height: 1.4; }
-    #confirmArgs { margin-top: 7px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    #confirmArgs {
+      margin-top: 7px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere;
+    }
     .confirm-actions { display: flex; gap: 8px; margin-top: 12px; }
-    .confirm-actions button { flex: 1; padding: 7px; border-radius: 3px; cursor: pointer; }
+    .confirm-actions button { flex: 1; padding: 7px; border-radius: 4px; cursor: pointer; }
     #confirmApprove { background: #ffc65c; border: 1px solid #ffc65c; color: #1a1202; }
     #confirmDeny { background: transparent; border: 1px solid #ff6f85; color: #ff9aab; }
-    #chatBar {
-      display: flex; gap: 9px; width: min(560px, 90vw);
-      border: 1px solid var(--line); background: var(--panel); padding: 8px; border-radius: 4px;
-    }
+    #chatBar { display: flex; gap: 10px; width: 100%; }
     #chatInput {
-      flex: 1; min-width: 0; background: transparent; border: 0; outline: 0;
-      color: var(--text); padding: 7px 9px; letter-spacing: 0.04em;
+      flex: 1; min-width: 0; height: 58px; box-sizing: border-box;
+      border-radius: 999px; border: 1.5px solid var(--line);
+      background: rgba(22, 20, 15, 0.85); color: var(--fg);
+      font: inherit; font-size: 18px; padding: 0 22px; backdrop-filter: blur(6px);
     }
-    #chatInput::placeholder { color: rgba(116, 152, 168, 0.7); }
-    #btnSend {
-      background: var(--cyan); color: #06151b; border: 0; border-radius: 3px;
-      padding: 7px 16px; cursor: pointer; letter-spacing: 0.14em;
+    #chatInput::placeholder { color: var(--mute); }
+    #chatInput:focus { border-color: var(--accent); }
+    #btnSend, #btnMic {
+      height: 58px; min-width: 58px; border: 0; border-radius: 999px;
+      background: var(--accent); color: #0c0b09; font: inherit;
+      font-weight: 700; font-size: 16px; cursor: pointer; transition: background 0.4s;
+    }
+    #btnSend { padding: 0 26px; }
+    #btnMic {
+      padding: 0 18px; background: rgba(22, 20, 15, 0.85);
+      color: var(--fg); border: 1.5px solid var(--line);
+      font-family: var(--mono); font-size: 13px; letter-spacing: 0.1em;
+    }
+    #btnMic[aria-pressed="true"], #btnMic.on { background: var(--accent); color: #0c0b09; }
+    #picker {
+      display: flex; gap: 10px; overflow-x: auto; max-width: 100%;
+      padding: 6px 2px 2px; scrollbar-width: none;
+    }
+    #picker::-webkit-scrollbar { display: none; }
+    .pick {
+      flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      background: none; border: 0; color: var(--mute); font: inherit;
+      font-size: 13px; font-weight: 700; cursor: pointer; padding: 2px 8px; min-width: 74px;
+    }
+    .pick .mini {
+      width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--line);
+      display: grid; place-items: center; box-sizing: border-box;
+      background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--mini) 38%, transparent), transparent 70%);
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .pick .mini svg { width: 88%; height: 88%; display: block; }
+    .pick[aria-pressed="true"] { color: var(--fg); }
+    .pick[aria-pressed="true"] .mini {
+      border-color: var(--mini); transform: scale(1.08);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--mini) 45%, transparent);
+    }
+    @media (max-width: 720px) {
+      .who { max-width: min(260px, 42vw); padding: 8px 10px; }
+      #buddyRole { font-size: 12px; }
+      .bottom { max-width: 100%; }
+    }
+    @media (max-width: 560px) {
+      #coreLine { display: none; }
+      .who { left: 10px; bottom: 10px; max-width: 44vw; padding: 7px 9px; }
+      #buddyName { font-size: 19px; }
+      #buddyKn { font-size: 13px; }
+      #buddyRole { font-size: 11px; }
+      .chip { padding: 6px 10px; }
+      #chatInput { height: 52px; font-size: 16px; padding: 0 16px; }
+      #btnSend, #btnMic { height: 52px; min-width: 52px; }
+      #btnSend { padding: 0 18px; }
+      #btnMic { padding: 0 10px; font-size: 11px; }
+      .pick { min-width: 64px; }
+      .pick .mini { width: 48px; height: 48px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body { transition: none; }
+      .pick .mini { transition: none; }
     }
     #toasts {
       position: fixed; right: 24px; bottom: 88px; display: flex; flex-direction: column;
       gap: 7px; width: min(330px, 80vw); pointer-events: none;
     }
+    body:has(#confirmCard.show) #toasts { bottom: 300px; }
+    #transcript {
+      position: fixed; right: 24px; bottom: 148px; z-index: 22;
+      width: min(340px, 82vw); max-height: min(34vh, 300px);
+      display: flex; flex-direction: column; overflow: hidden;
+      border: 1px solid var(--line); border-radius: 8px;
+      background: rgba(10, 9, 0, 0.82); backdrop-filter: blur(8px);
+    }
+    body:has(#confirmCard.show) #transcript { bottom: 350px; }
+    .transcript-head {
+      padding: 8px 11px; border-bottom: 1px solid var(--line);
+      color: var(--brand); font-family: var(--mono);
+      font-size: 10px; letter-spacing: 0.18em;
+    }
+    #transcriptLines { overflow-y: auto; padding: 8px 11px; scrollbar-width: thin; }
+    .transcript-line {
+      margin: 0 0 7px; font-family: var(--mono); font-size: 11px;
+      line-height: 1.45; overflow-wrap: anywhere; color: var(--fg);
+    }
+    .transcript-line.user { color: var(--mute); }
+    .transcript-line b { color: var(--accent); font-weight: 700; }
     .toast {
-      padding: 9px 11px; border-left: 2px solid var(--cyan); background: rgba(3, 12, 20, 0.9);
+      padding: 9px 11px; border-left: 2px solid var(--cyan); background: rgba(0, 0, 0, 0.9);
       color: var(--text); font-size: 11px; line-height: 1.35; transition: opacity 0.35s, transform 0.35s;
     }
     .toast.ok { border-color: #5cffb1; }
     .toast.error { border-color: #ff4d6d; }
     .toast.out { opacity: 0; transform: translateX(8px); }
-    #btnReminders.active { color: #06151b; background: var(--cyan); border-color: var(--cyan); }
+    #btnReminders.active { color: #000000; background: var(--cyan); border-color: var(--cyan); }
     #reminderPanel {
       position: fixed; top: 74px; right: 22px; z-index: 20;
       width: min(340px, 86vw); max-height: min(62vh, 580px);
       display: none; flex-direction: column;
       border: 1px solid var(--line); background: rgba(3, 12, 20, 0.92);
       border-radius: 4px; padding: 12px;
-      box-shadow: 0 0 42px rgba(77, 227, 255, 0.10);
+      box-shadow: 0 0 42px rgba(var(--cyan-rgb), 0.10);
     }
     #reminderPanel.show { display: flex; }
     .reminder-head {
@@ -127,7 +270,7 @@
       gap: 6px; margin: 10px 0 4px; scrollbar-width: thin;
     }
     .reminder-item {
-      border-left: 2px solid var(--cyan); background: rgba(77, 227, 255, 0.05);
+      border-left: 2px solid var(--cyan); background: rgba(var(--cyan-rgb), 0.05);
       padding: 7px 9px;
     }
     .reminder-due { color: var(--cyan); font-size: 10px; letter-spacing: 0.08em; }
@@ -145,7 +288,7 @@
       width: min(430px, 90vw); max-height: min(70vh, 640px);
       display: none; flex-direction: column;
       border: 1px solid var(--line); background: rgba(3, 12, 20, 0.94);
-      border-radius: 4px; box-shadow: 0 0 46px rgba(77, 227, 255, 0.12);
+      border-radius: 4px; box-shadow: 0 0 46px rgba(var(--cyan-rgb), 0.12);
       animation: visual-in 0.24s ease-out;
     }
     #visualPanel.show { display: flex; }
@@ -199,7 +342,7 @@
     .visual-bar-label { font-size: 11px; line-height: 1.3; }
     .visual-bar-value { color: var(--cyan); font-size: 10px; }
     .visual-bar-track {
-      grid-column: 1 / -1; height: 5px; background: rgba(77, 227, 255, 0.09);
+      grid-column: 1 / -1; height: 5px; background: rgba(var(--cyan-rgb), 0.09);
       border-radius: 3px; overflow: hidden;
     }
     .visual-bar-fill {
@@ -211,23 +354,23 @@
       text-align: left; color: var(--cyan); font-weight: 500; letter-spacing: 0.06em;
       border-bottom: 1px solid var(--line); padding: 5px 6px;
     }
-    .visual-table td { padding: 5px 6px; border-bottom: 1px solid rgba(77, 227, 255, 0.08); }
+    .visual-table td { padding: 5px 6px; border-bottom: 1px solid rgba(var(--cyan-rgb), 0.08); }
     .visual-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
     .visual-compare-col {
-      border: 1px solid var(--line); background: rgba(77, 227, 255, 0.04); padding: 9px 10px;
+      border: 1px solid var(--line); background: rgba(var(--cyan-rgb), 0.04); padding: 9px 10px;
     }
     .visual-compare-title { color: var(--cyan); font-size: 10px; letter-spacing: 0.09em; }
     .visual-compare-items { margin: 7px 0 0; padding-left: 14px; }
     .visual-compare-items li { font-size: 10px; line-height: 1.4; margin-bottom: 5px; }
     .visual-formula {
       margin-top: 14px; padding: 13px 11px; border: 1px solid var(--line);
-      background: rgba(77, 227, 255, 0.05); color: #b9f3ff;
+      background: rgba(var(--cyan-rgb), 0.05); color: #b9f3ff;
       font-size: 16px; line-height: 1.45; text-align: center; overflow-wrap: anywhere;
     }
     .visual-diagram-scroll { margin-top: 12px; overflow-x: auto; padding-bottom: 4px; }
     .visual-diagram { display: block; max-width: none; }
     .visual-diagram-edge {
-      fill: none; stroke: rgba(77, 227, 255, 0.48); stroke-width: 1.4;
+      fill: none; stroke: rgba(var(--cyan-rgb), 0.48); stroke-width: 1.4;
     }
     .visual-diagram-arrow path { fill: var(--cyan); }
     .visual-diagram-edge-label {
@@ -235,7 +378,7 @@
       paint-order: stroke; stroke: #030c14; stroke-width: 4px; stroke-linejoin: round;
     }
     .visual-diagram-node rect {
-      fill: rgba(77, 227, 255, 0.06); stroke: rgba(77, 227, 255, 0.38);
+      fill: rgba(var(--cyan-rgb), 0.06); stroke: rgba(var(--cyan-rgb), 0.38);
     }
     .visual-diagram-node-body {
       display: flex; flex-direction: column; justify-content: center; gap: 3px;
@@ -247,7 +390,7 @@
     .visual-quiz-question { font-size: 13px; line-height: 1.45; }
     .visual-quiz-options { display: flex; flex-direction: column; gap: 6px; }
     .visual-quiz-option {
-      text-align: left; background: rgba(77, 227, 255, 0.05);
+      text-align: left; background: rgba(var(--cyan-rgb), 0.05);
       border: 1px solid var(--line); color: var(--text); padding: 8px 10px;
       border-radius: 3px; cursor: pointer; font: inherit; font-size: 11px;
       line-height: 1.4; transition: border-color 0.15s, background 0.15s;
@@ -342,8 +485,8 @@
       position: fixed; top: 74px; right: 22px; z-index: 25;
       width: min(470px, 92vw); max-height: calc(100vh - 110px);
       display: none; flex-direction: column;
-      border: 1px solid var(--line); background: rgba(3, 12, 20, 0.96);
-      border-radius: 4px; box-shadow: 0 0 42px rgba(77, 227, 255, 0.12);
+      border: 1px solid var(--line); background: rgba(10, 9, 0, 0.96);
+      border-radius: 8px; box-shadow: 0 0 48px rgba(var(--cyan-rgb), 0.16);
       color: var(--text); font-size: 12px;
     }
     #settingsPanel.show { display: flex; }
@@ -358,7 +501,7 @@
     }
     .settings-head button:hover { color: var(--text); }
     .settings-scroll { overflow-y: auto; padding: 4px 14px 16px; }
-    .settings-section { padding: 13px 0; border-bottom: 1px solid rgba(77, 227, 255, 0.10); }
+    .settings-section { padding: 13px 0; border-bottom: 1px solid rgba(var(--cyan-rgb), 0.10); }
     .settings-section:last-child { border-bottom: 0; }
     .settings-section h3 {
       margin: 0 0 10px; font-size: 10px; letter-spacing: 0.18em;
@@ -376,7 +519,7 @@
     }
     .field input[type="checkbox"] { accent-color: var(--cyan); width: 16px; height: 16px; }
     #settingsPanel button {
-      background: rgba(77, 227, 255, 0.10); border: 1px solid var(--line);
+      background: rgba(var(--cyan-rgb), 0.10); border: 1px solid var(--line);
       color: var(--cyan); padding: 6px 10px; border-radius: 3px; cursor: pointer;
       letter-spacing: 0.10em; font: inherit; font-size: 11px;
     }
@@ -390,6 +533,35 @@
       border: 1px solid var(--line); color: var(--text); padding: 6px 7px;
       border-radius: 3px; outline: 0; font: inherit;
     }
+    .settings-key { text-align: center; padding: 26px 0 22px; border-bottom: 0; }
+    .settings-key-mark {
+      width: 58px; height: 58px; margin: 0 auto 14px;
+      display: grid; place-items: center; border-radius: 50%;
+      border: 1px solid var(--line); color: var(--accent); font-size: 22px;
+      box-shadow: 0 0 28px rgba(var(--cyan-rgb), 0.18);
+    }
+    .settings-key h2 {
+      margin: 0 0 6px; font-family: var(--display); font-size: 20px;
+      color: var(--fg); letter-spacing: -0.01em;
+    }
+    .settings-key p { margin: 0 0 18px; color: var(--mute); font-size: 12px; }
+    .settings-key form { display: flex; flex-direction: column; gap: 8px; }
+    .key-label {
+      text-align: left; font-size: 10px; letter-spacing: 0.16em;
+      text-transform: uppercase; color: var(--mute);
+    }
+    #authKey {
+      width: 100%; box-sizing: border-box; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45); border: 1px solid var(--line);
+      color: var(--fg); padding: 11px 16px; font: inherit; outline: 0;
+    }
+    #authKey:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--cyan-rgb), 0.12); }
+    .settings-key form button {
+      width: 100%; padding: 11px; border-radius: 999px;
+      background: var(--accent); color: #000000; border: 1px solid var(--accent);
+      font-weight: 700; font-size: 12px;
+    }
+    .settings-key form button:hover { background: var(--fg); border-color: var(--fg); color: #000000; }
     .settings-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; max-height: 220px; overflow-y: auto; }
     .settings-item {
       border-left: 2px solid var(--line); padding: 6px 8px;
@@ -412,9 +584,9 @@
     #onboarding.show { display: grid; }
     .onboarding-card {
       width: min(560px, 94vw); max-height: calc(100vh - 40px); overflow-y: auto;
-      border: 1px solid rgba(77, 227, 255, 0.34); border-radius: 5px;
+      border: 1px solid rgba(var(--cyan-rgb), 0.34); border-radius: 5px;
       background: rgba(3, 12, 20, 0.98); color: var(--text);
-      box-shadow: 0 0 80px rgba(77, 227, 255, 0.16); padding: 18px 20px 16px;
+      box-shadow: 0 0 80px rgba(var(--cyan-rgb), 0.16); padding: 18px 20px 16px;
       scrollbar-width: thin;
     }
     .onboarding-head {
@@ -429,10 +601,10 @@
     #onboarding .onboarding-head button:hover { color: var(--text); border-color: var(--cyan); }
     .onboarding-dots { display: flex; gap: 6px; margin: 13px 0 16px; }
     .onboarding-dots span {
-      height: 2px; flex: 1; background: rgba(77, 227, 255, 0.16);
+      height: 2px; flex: 1; background: rgba(var(--cyan-rgb), 0.16);
       transition: background 0.2s;
     }
-    .onboarding-dots span.done { background: rgba(77, 227, 255, 0.55); }
+    .onboarding-dots span.done { background: rgba(var(--cyan-rgb), 0.55); }
     .onboarding-dots span.active { background: var(--cyan); box-shadow: 0 0 10px var(--cyan-dim); }
     .onboarding-step { display: none; }
     .onboarding-step.active { display: block; animation: visual-in 0.2s ease-out; }
@@ -444,7 +616,7 @@
     }
     .onboarding-row { display: flex; gap: 8px; margin: 8px 0 10px; }
     #onboarding button {
-      background: rgba(77, 227, 255, 0.10); border: 1px solid var(--line);
+      background: rgba(var(--cyan-rgb), 0.10); border: 1px solid var(--line);
       color: var(--cyan); padding: 7px 11px; border-radius: 3px; cursor: pointer;
       font: inherit; font-size: 10px; letter-spacing: 0.12em;
     }
@@ -466,7 +638,7 @@
     .onboarding-shortcuts li {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 7px 9px; border-left: 2px solid var(--line);
-      background: rgba(77, 227, 255, 0.04); font-size: 11px;
+      background: rgba(var(--cyan-rgb), 0.04); font-size: 11px;
     }
     .onboarding-shortcuts span { color: var(--muted); font-size: 10px; }
     kbd {
@@ -483,14 +655,19 @@
     body.interface-hidden #toolActivity,
 
     body.interface-hidden #btnRestoreHud { display: block; }
-    @media (max-width: 720px) {
-      #hud { padding: 14px; }
-      .bottom { flex-direction: column; align-items: stretch; }
-      #chatBar { width: 100%; }
-      #toasts { bottom: 190px; right: 14px; }
-      #coreReadout { right: 14px; bottom: 86px; max-width: calc(100vw - 28px); }
-      #visualPanel { top: 62px; left: 14px; width: calc(100vw - 28px); max-height: 52vh; }
-      #settingsPanel { top: 62px; right: 14px; width: calc(100vw - 28px); max-height: calc(100vh - 90px); }
+    @media (max-width: 560px) {
+      #hud { padding-inline: 12px; }
+      #coreLine { display: none; }
+      .chip { padding: 6px 10px; }
+      #toasts { bottom: 260px; right: 12px; }
+      #transcript { right: 12px; bottom: 320px; max-height: 24vh; width: calc(100vw - 24px); }
+      body:has(#confirmCard.show) #transcript { bottom: 390px; }
+      #visualPanel { top: 62px; left: 12px; width: calc(100vw - 24px); max-height: 52vh; }
+      #settingsPanel { top: 62px; right: 12px; width: calc(100vw - 24px); max-height: calc(100vh - 90px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body { transition: none; }
+      .pick .mini { transition: none; }
     }
   </style>
   <script type="importmap">
@@ -503,10 +680,10 @@
   </script>
 </head>
 <body>
-  <main id="app" aria-label="SAKKATH holographic interface"></main>
+  <main id="app" aria-label="Your SAKKATH interface"></main>
   <div id="hud">
     <header class="topbar">
-      <div class="brand">SAKKATH // MARK-01<small>personal AI assistant</small></div>
+      <div class="brand">SAKKATH <span>// AI</span></div>
       <div class="controls">
         <button id="btnArea" class="chip" type="button">AREA</button>
         <button id="btnStop" class="chip" type="button">STOP</button>
@@ -516,10 +693,19 @@
         <button id="btnSettings" class="chip" type="button">SETTINGS</button>
       </div>
     </header>
-    <section id="coreReadout" aria-live="polite">
-      <div id="coreState">STANDBY</div>
-      <div id="coreLine">All systems online. Awaiting orders, Sir.</div>
-    </section>
+    <div class="mid">
+      <section id="coreReadout" aria-live="polite">
+        <div class="readout-label">State</div>
+        <h1 id="coreState">STANDBY</h1>
+        <div id="coreLine">All systems online. Awaiting orders, Sir.</div>
+        <div class="state-chips" id="stateChips">
+          <span class="chip" data-state="IDLE">Idle</span>
+          <span class="chip" data-state="LISTENING">Listen</span>
+          <span class="chip" data-state="THINKING">Think</span>
+          <span class="chip" data-state="SPEAKING">Speak</span>
+        </div>
+      </section>
+    </div>
     <footer class="bottom">
       <div id="confirmCard" role="alertdialog" aria-labelledby="confirmDesc">
         <h2>CONFIRMATION REQUIRED</h2>
@@ -530,10 +716,21 @@
           <button id="confirmDeny" type="button">DENY</button>
         </div>
       </div>
-      <form id="chatBar" autocomplete="off">
-        <input id="chatInput" type="text" placeholder="type a command…" aria-label="Command">
-        <button id="btnSend" type="submit">SEND</button>
-      </form>
+      <div class="buddy-stack">
+        <div class="who">
+          <b id="buddyName">Sakkath</b>
+          <i id="buddyKn">ಸಖತ್</i>
+          <span id="buddyRole">The original. Daily briefing</span>
+        </div>
+        <p id="caption" aria-live="polite">Ask me anything. I answer straight, no chat.</p>
+        <div id="meta"></div>
+        <form id="chatBar" autocomplete="off">
+          <input id="chatInput" type="text" placeholder="Ask Sakkath: brief me, triage my inbox..." aria-label="Ask">
+          <button id="btnMic" type="button" aria-label="Speak your question" aria-pressed="false">MIC</button>
+          <button id="btnSend" type="submit">ASK</button>
+        </form>
+        <nav id="picker" aria-label="Pick character"></nav>
+      </div>
     </footer>
   </div>
   <div id="toolActivity" aria-live="polite">
@@ -570,140 +767,16 @@
       <button id="btnSettingsClose" type="button" aria-label="Close settings">&times;</button>
     </div>
     <div class="settings-scroll">
-      <section class="settings-section">
-        <h3>DESKTOP &amp; INTERFACE</h3>
-        <label class="field"><span>Companion overlay</span>
-          <input type="checkbox" data-setting="ui.companion.enabled"></label>
-        <label class="field"><span>Companion character</span>
-          <select data-setting="ui.companion.character">
-            <option value="orb">Orb</option>
-            <option value="reticle">Reticle</option>
-            <option value="hex">Hex</option>
-          </select></label>
-        <label class="field"><span>Companion size</span>
-          <select data-setting="ui.companion.size">
-            <option value="small">Small</option>
-            <option value="medium">Medium</option>
-            <option value="large">Large</option>
-          </select></label>
-        <label class="field"><span>Screen-edge offset (px)</span>
-          <input type="number" min="0" max="160" data-setting="ui.companion.offset_px"></label>
-        <label class="field"><span>Hide from screen capture</span>
-          <input type="checkbox" data-setting="ui.exclude_from_capture"></label>
-        <label class="field"><span>Area selection</span>
-          <select data-setting="ui.area_selection_mode">
-            <option value="rectangle">Rectangle</option>
-            <option value="freehand">Freehand</option>
-          </select></label>
-        <label class="field"><span>Tray icon</span>
-          <input type="checkbox" data-setting="ui.tray.enabled"></label>
-        <label class="field"><span>Global hotkeys</span>
-          <input type="checkbox" data-setting="ui.hotkeys.enabled"></label>
-        <label class="field"><span>Launch at login</span>
-          <input type="checkbox" data-setting="ui.launch_at_login"></label>
-        <label class="field"><span>Automatic update checks</span>
-          <input type="checkbox" data-setting="ui.auto_update"></label>
-        <label class="field"><span>Auto-confirm below risk</span>
-          <input type="number" min="0" max="100" data-setting="security.auto_confirm_below_risk"></label>
-        <div class="settings-actions">
-          <button id="btnSettingsSave" type="button">APPLY CHANGES</button>
-          <span id="settingsStatus" role="status"></span>
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <h3>MODEL</h3>
-        <label class="field"><span>API base URL</span>
-          <input type="text" data-setting="llm.base_url" placeholder="http://127.0.0.1:11434/v1"></label>
-        <label class="field"><span>Model</span>
-          <select id="modelSelect" data-setting="llm.model">
-            <option value="">Detect models...</option>
-          </select></label>
-        <div class="settings-row">
-          <button id="btnModelsDetect" type="button">DETECT MODELS</button>
-          <button id="btnModelSave" type="button">APPLY MODEL</button>
-        </div>
-        <div id="modelStatus" class="settings-hint" role="status">
-          Works with Ollama, LM Studio, vLLM and OpenAI-compatible endpoints.
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <h3>VOICE</h3>
-        <label class="field"><span>Voice enabled</span>
-          <input type="checkbox" data-setting="voice.enabled"></label>
-        <label class="field"><span>Speech recognition</span>
-          <select data-setting="voice.stt_provider">
-            <option value="openai_whisper">OpenAI Whisper</option>
-            <option value="faster_whisper">Local faster-whisper</option>
-            <option value="openai_compat">OpenAI-compatible</option>
-          </select></label>
-        <label class="field"><span>Local Whisper model</span>
-          <input type="text" data-setting="voice.faster_whisper_model" placeholder="base.en"></label>
-        <label class="field"><span>Speech output</span>
-          <select data-setting="voice.tts_provider">
-            <option value="pyttsx3">System (pyttsx3)</option>
-            <option value="edge_tts">Edge neural</option>
-            <option value="fish_audio">Fish Audio</option>
-            <option value="gemini_tts">Gemini TTS</option>
-          </select></label>
-        <label class="field"><span>Voice name / ID</span>
-          <input type="text" data-setting="voice.tts_voice" placeholder="en-US-GuyNeural"></label>
-        <label class="field"><span>Speech rate</span>
-          <input type="text" data-setting="voice.tts_rate" placeholder="+0%"></label>
-        <div class="settings-actions">
-          <button id="btnVoiceSettingsSave" type="button">APPLY VOICE</button>
-          <span id="voiceSettingsStatus" role="status"></span>
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <h3>PROVIDERS</h3>
-        <div id="authStatus" class="settings-list"></div>
+      <section class="settings-section settings-key">
+        <div class="settings-key-mark" aria-hidden="true">&#9670;</div>
+        <h2>Connect your model</h2>
+        <p>One key. Stored safely on this device.</p>
         <form id="authForm" autocomplete="off">
-          <div class="settings-row">
-            <select id="authProvider" aria-label="Provider">
-              <option value="hackclub">Hack Club AI</option>
-              <option value="openai">OpenAI</option>
-              <option value="anthropic">Anthropic</option>
-              <option value="gemini">Gemini</option>
-              <option value="openrouter">OpenRouter</option>
-              <option value="nvidia">NVIDIA NIM</option>
-              <option value="fish_audio">Fish Audio</option>
-            </select>
-            <input id="authKey" type="password" placeholder="API key" autocomplete="new-password">
-            <button type="submit">SAVE</button>
-          </div>
+          <label class="key-label" for="authKey">API key</label>
+          <input id="authKey" type="password" placeholder="Enter API key" autocomplete="new-password">
+          <button id="btnAuthSave" type="submit">SAVE KEY</button>
         </form>
-        <div class="settings-row">
-          <button id="btnAuthDelete" type="button">DELETE KEY</button>
-          <button id="btnOauthStart" type="button">SIGN IN (OAUTH)</button>
-          <button id="btnOauthPoll" type="button" disabled>CHECK SIGN-IN</button>
-        </div>
-        <div id="authOauthStatus" class="settings-hint"></div>
         <div id="authMessage" class="settings-hint" role="status"></div>
-      </section>
-
-      <section class="settings-section">
-        <h3>MEMORY</h3>
-        <div id="memoryStats" class="settings-hint">Loading...</div>
-        <form id="memorySearchForm" autocomplete="off">
-          <div class="settings-row">
-            <input id="memoryQuery" type="text" placeholder="Search memory" maxlength="200">
-            <button type="submit">SEARCH</button>
-            <button id="btnMemoryReset" type="button">CLEAR SEARCH</button>
-          </div>
-        </form>
-        <div id="memoryResults" class="settings-list"></div>
-      </section>
-
-      <section class="settings-section">
-        <h3>UPDATES</h3>
-        <div id="updateStatus" class="settings-hint">Not checked yet.</div>
-        <div class="settings-row">
-          <button id="btnUpdateCheck" type="button">CHECK</button>
-          <button id="btnUpdateApply" type="button">APPLY UPDATE</button>
-        </div>
       </section>
     </div>
   </aside>
@@ -783,6 +856,10 @@
       </div>
     </div>
   </div>
+  <section id="transcript" aria-label="Live transcript" aria-live="polite">
+    <div class="transcript-head">TRANSCRIPT</div>
+    <div id="transcriptLines"></div>
+  </section>
   <div id="toasts" aria-live="polite"></div>
   <noscript>SAKKATH requires JavaScript and WebGL.</noscript>
   <script type="module" src="/src/main.js"></script>

@@ -187,9 +187,15 @@ class VoiceConfig(BaseModel):
     stt_api_key_env: str = ""    # empty -> llm.api_key_env
     stt_language: str = "en"
     stt_timeout_s: float = 60.0
-    tts_provider: Literal["pyttsx3", "edge_tts", "fish_audio", "gemini_tts"] = "pyttsx3"
+    tts_provider: Literal["pyttsx3", "edge_tts", "fish_audio", "gemini_tts", "elevenlabs"] = "pyttsx3"
     tts_voice: str = "en-US-GuyNeural"
     tts_rate: str = "+0%"
+    # ElevenLabs TTS
+    elevenlabs_api_key_env: str = "ELEVENLABS_API_KEY"
+    elevenlabs_base_url: str = "https://api.elevenlabs.io/v1"
+    elevenlabs_voice_id: str = "21m00Tcm4TlvDq8ikWAM"
+    elevenlabs_model_id: str = "eleven_multilingual_v2"
+    elevenlabs_output_format: str = "pcm_24000"
     # Fish Audio (network, reference-voice clone)
     fish_audio_base_url: str = "https://api.fish.audio"
     fish_audio_api_key_env: str = "FISH_AUDIO_API_KEY"

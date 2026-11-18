@@ -2,12 +2,12 @@
  * main.js — bootstrap and glue.
  *
  * Wiring only: WS events → status/3D scene; UI actions → WS commands.
- * Layout follows the SAKKATH // CORE spec: big state + status line + chat.
+ * Layout: big state + status line + chat.
  */
 import { SceneManager } from './scene/SceneManager.js';
 import { AppState } from './core/state.js';
 import { WSClient } from './core/ws.js';
-import { STATE_COLORS } from './core/protocol.js';
+import { CHARACTERS, characterById } from './core/buddies.js';
 import { AudioReactiveController } from './audio/AudioReactiveController.js';
 import { CursorController } from './hand/CursorController.js';
 import { GestureUIBridge } from './hand/GestureUIBridge.js';
@@ -88,50 +88,83 @@ function showToolActivity(data) {
     terminal ? 2400 : 60000);
 }
 
+const STATE_LABEL = {
+  IDLE: 'Standing by',
+  LISTENING: 'Listening',
+  THINKING: 'Thinking',
+  SPEAKING: 'Answering',
+  EXECUTING: 'Executing',
+  ERROR: 'Error',
+  OFF: 'Standby',
+};
+
 const STATE_PHRASE = {
-  IDLE: 'All systems online. Awaiting orders, Sir.',
-  LISTENING: 'Awaiting input, Sir.',
-  THINKING: 'Running diagnostics...',
-  SPEAKING: 'Communicating...',
+  IDLE: 'Ask me anything. I answer straight, no chat.',
+  LISTENING: 'Go ahead, I am listening.',
+  THINKING: 'Working it out...',
+  SPEAKING: 'Here you go.',
   EXECUTING: 'Executing directive...',
-  ERROR: 'Error detected.',
+  ERROR: 'Something needs attention.',
   OFF: 'Standby.',
 };
 
-let _replyText = '';
-let _replyTimeout = 0;
-let _replyUntil = 0;
-
 function showReply(text) {
   if (!text) return;
-  _replyText = text.length > 110 ? `${text.slice(0, 110)}…` : text;
-  const line = $('coreLine');
-  line.textContent = `› ${_replyText}`;
-  line.style.color = '#7ae9ff';
-  _replyUntil = Date.now() + 8000;
-  clearTimeout(_replyTimeout);
-  _replyTimeout = setTimeout(() => { renderState(); }, 8000);
+  const caption = $('caption');
+  if (caption) caption.textContent = text.length > 240 ? `${text.slice(0, 240)}…` : text;
 }
 
-function hexToRgba(hex, a) {
-  const n = parseInt(hex.replace('#', ''), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+function renderTranscript(entry) {
+  const lines = $('transcriptLines');
+  if (!lines || !entry?.text) return;
+  const row = document.createElement('p');
+  row.className = `transcript-line ${entry.role === 'user' ? 'user' : 'assistant'}`;
+  const label = document.createElement('b');
+  label.textContent = entry.role === 'user' ? 'YOU' : 'AI';
+  row.append(label, document.createTextNode(` ${entry.text}`));
+  lines.appendChild(row);
+  while (lines.children.length > 80) lines.removeChild(lines.firstChild);
+  lines.scrollTop = lines.scrollHeight;
+}
+
+function hexToRgb(hex) {
+  const value = String(hex || '').replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(value)) return '255, 214, 10';
+  const number = parseInt(value, 16);
+  return `${(number >> 16) & 255}, ${(number >> 8) & 255}, ${number & 255}`;
 }
 
 function renderState() {
   const name = state.assistantState || 'IDLE';
-  const el = $('coreState');
-  const color = STATE_COLORS[name] || '#4de3ff';
-  el.textContent = name === 'IDLE' ? 'STANDBY' : name;
-  el.style.color = color;
-  el.style.textShadow = `0 0 24px ${hexToRgba(color, 0.55)}, 0 0 60px rgba(0,0,0,.6)`;
-  // Don't clobber a just-shown reply: state changes (e.g. THINKING→IDLE right
-  // after a turn) must not overwrite the answer until its display window ends.
-  if (Date.now() >= _replyUntil) {
-    $('coreLine').textContent = STATE_PHRASE[name] || 'All systems online. Awaiting orders, Sir.';
-    $('coreLine').style.color = '';
-  }
-  scene.core.setState(name);
+  $('coreState').textContent = STATE_LABEL[name] || name;
+  $('coreLine').textContent = STATE_PHRASE[name] || STATE_PHRASE.IDLE;
+  document.querySelectorAll('#stateChips [data-state]').forEach((chip) => {
+    chip.classList.toggle('active', chip.dataset.state === name);
+  });
+}
+
+function renderBuddy() {
+  const character = characterById(state.character) || CHARACTERS[0];
+  document.documentElement.style.setProperty('--accent', character.accent);
+  document.documentElement.style.setProperty('--cyan', character.accent);
+  document.documentElement.style.setProperty('--cyan-rgb', hexToRgb(character.accent));
+  $('buddyName').textContent = character.name;
+  $('buddyKn').textContent = character.kn;
+  $('buddyRole').textContent = character.voice
+    ? `${character.role}  |  ${character.voice}`
+    : character.role;
+  $('chatInput').placeholder = `Ask ${character.name}: brief me, triage my inbox...`;
+  $('caption').textContent = `Ask ${character.name} anything. I answer straight, no chat.`;
+  const meta = $('meta');
+  meta.replaceChildren();
+  const voiceChip = document.createElement('span');
+  voiceChip.className = 'chip';
+  voiceChip.textContent = character.voice;
+  meta.appendChild(voiceChip);
+  document.querySelectorAll('#picker .pick').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.character === state.character));
+  });
+  scene.setCharacter(state.character);
 }
 
 function showConfirm(payload) {
@@ -281,11 +314,33 @@ bus.subscribe('assistant.state', (_t, d) => {
 });
 
 bus.subscribe('state.assistant', () => renderState());
+bus.subscribe('state.character', () => renderBuddy());
+
+for (const character of CHARACTERS) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'pick';
+  button.dataset.character = character.id;
+  button.setAttribute('aria-pressed', 'false');
+  button.setAttribute('aria-label', `Pick ${character.name}`);
+  button.innerHTML = `<span class="mini" style="--mini:${character.accent}">${character.icon}</span>${character.name}`;
+  button.addEventListener('click', () => state.setCharacter(character.id));
+  $('picker').appendChild(button);
+}
+
+state.bus.subscribe('transcript', (_t, entry) => renderTranscript(entry));
 
 bus.subscribe('assistant.transcript', (_t, d) => {
   if (!d || !d.text) return;
-  state.pushTranscript({ role: d.role, text: d.text });
   if (d.role === 'assistant') showReply(d.text);
+});
+
+bus.subscribe('voice.line', (_t, d) => {
+  if (d?.text) state.pushTranscript({ role: 'assistant', text: d.text });
+});
+
+bus.subscribe('voice.utterance', (_t, d) => {
+  if (d?.text) state.pushTranscript({ role: 'user', text: d.text });
 });
 
 bus.subscribe('tool.pending', (_t, d) => {
@@ -340,30 +395,36 @@ bus.subscribe('camera.state', (_t, d) => {
   btn.classList.toggle('on', state.cameraAvailable === true);
   btn.classList.toggle('none', state.cameraAvailable !== true);
   btn.textContent = starting ? 'CAM …' : (state.cameraAvailable ? 'CAM ON' : 'CAM OFF');
+  if (d?.state === 'error' && d.reason) toast(`camera · ${d.reason}`, 'error', 6000);
 });
 
+function setVoiceButtons(available, starting = false, unavailable = false) {
+  const top = $('btnVoice');
+  const inline = $('btnMic');
+  const text = starting ? 'MIC …' : unavailable ? 'MIC N/A' : available ? 'MIC ON' : 'MIC OFF';
+  top.textContent = text;
+  top.classList.toggle('on', !!available && !starting && !unavailable);
+  top.classList.toggle('none', !available || unavailable);
+  inline.textContent = starting ? '…' : 'MIC';
+  inline.classList.toggle('on', !!available && !starting && !unavailable);
+  inline.setAttribute('aria-pressed', String(!!available && !starting && !unavailable));
+}
+
 bus.subscribe('voice.state', (_t, d) => {
-  // Pipeline state changes (LISTENING/SPEAKING/…) omit `available`; only
-  // update the mic toggle when availability is actually reported, otherwise
-  // those events would wrongly reset the button to "MIC OFF".
-  const btn = $('btnVoice');
   if (d?.state === 'STARTING') {
-    btn.textContent = 'MIC …';
-    btn.classList.remove('on');
+    setVoiceButtons(false, true);
     return;
   }
   if (d?.available == null) return;
-  state.voiceAvailable = !!d.available;
-  btn.classList.toggle('on', !!d.available);
-  btn.classList.toggle('none', !d.available);
-  btn.textContent = d.available ? 'MIC ON' : 'MIC OFF';
+  const failed = String(d.state || '').toLowerCase() === 'error';
+  state.voiceAvailable = !!d.available && !failed;
+  setVoiceButtons(state.voiceAvailable, false, failed);
+  if (failed && d.reason) toast(`voice · ${d.reason}`, 'error', 6000);
 });
 
 bus.subscribe('voice.skipped', (_t, d) => {
   state.voiceAvailable = false;
-  const btn = $('btnVoice');
-  btn.textContent = 'MIC N/A';
-  btn.classList.add('none');
+  setVoiceButtons(false, false, true);
   toast(`voice unavailable · ${d?.reason || 'not configured'}`, 'info', 6000);
 });
 
@@ -402,10 +463,7 @@ function applySnapshot(d) {
   const voiceAvailable = availability(d.voice);
   if (voiceAvailable != null) {
     state.voiceAvailable = voiceAvailable;
-    const btn = $('btnVoice');
-    btn.classList.toggle('on', state.voiceAvailable);
-    btn.classList.toggle('none', !state.voiceAvailable);
-    btn.textContent = state.voiceAvailable ? 'MIC ON' : 'MIC OFF';
+    setVoiceButtons(state.voiceAvailable);
   }
   const visionAvailable = availability(d.vision);
   if (visionAvailable != null) {
@@ -491,19 +549,21 @@ $('btnStop').addEventListener('click', async () => {
 
 $('btnRestoreHud').addEventListener('click', () => setInterfaceHidden(false));
 
-$('btnVoice').addEventListener('click', async () => {
-  const btn = $('btnVoice');
+async function toggleVoice() {
   const on = state.voiceAvailable !== true;
-  if (on) btn.textContent = 'MIC …';
+  if (on) setVoiceButtons(false, true);
   try {
     await ws.request('voice.toggle', { on });
     if (on) toast('microphone on — speak now', 'info');
-    else btn.textContent = 'MIC OFF';
+    else setVoiceButtons(false);
   } catch (err) {
-    btn.textContent = state.voiceAvailable ? 'MIC ON' : 'MIC OFF';
+    setVoiceButtons(state.voiceAvailable);
     toast(`voice toggle failed · ${err.message}`, 'error');
   }
-});
+}
+
+$('btnVoice').addEventListener('click', toggleVoice);
+$('btnMic').addEventListener('click', toggleVoice);
 
 $('btnCam').addEventListener('click', async () => {
   const btn = $('btnCam');
@@ -542,10 +602,8 @@ $('confirmDeny').addEventListener('click', async () => {
 
 scene.onFrame = (dt, elapsed) => {
   const out = audio.update(dt, { state: state.assistantState });
+  scene.setBuddyLevel((out.rms || 0) + (out.beat || 0) * 0.4);
   audio.applyTargets({
-    core: scene.core,
-    rings: scene.rings,
-    field: scene.field,
     onBloom: (v) => scene.setBloom(v),
   });
 
@@ -561,8 +619,6 @@ scene.onFrame = (dt, elapsed) => {
 
   // silence → gentle baseline glow so the scene never goes fully dead
   if (!audio.live) {
-    scene.core.setAudio({ displace: 0.02 + Math.sin(elapsed * 1.3) * 0.005, scaleBoost: 0, glowBoost: 0.12, rms: 0, bands: [0, 0, 0] });
-    scene.rings.setAudio({ speedBoost: 0, radiusBoost: 0, opacityBoost: 0 });
     scene.setBloom(0.60 + Math.sin(elapsed * 0.9) * 0.05);
   }
 };
@@ -570,6 +626,7 @@ scene.onFrame = (dt, elapsed) => {
 // ══════════════════════════════════════════════════════════════ boot ══
 
 function boot() {
+  renderBuddy();
   scene.start();
 
   try {

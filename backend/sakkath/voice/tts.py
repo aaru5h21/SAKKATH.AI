@@ -245,6 +245,88 @@ class GeminiTTS:
         await self._client.aclose()
 
 
+class ElevenLabsTTS:
+    name = "elevenlabs"
+    sample_rate = 24000
+
+    def __init__(self, base_url: str, api_key: str, voice_id: str,
+                 model_id: str, output_format: str, timeout_s: float = 60.0) -> None:
+        import httpx
+
+        self._client = httpx.AsyncClient(
+            base_url=base_url.rstrip("/"),
+            timeout=httpx.Timeout(timeout_s, connect=10.0),
+            headers={"xi-api-key": api_key},
+        )
+        self.voice_id = voice_id
+        self.model_id = model_id
+        self.output_format = output_format
+        self._rate_map = {"pcm_16000": 16000, "pcm_22050": 22050,
+                          "pcm_24000": 24000, "pcm_44100": 44100}
+
+    async def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        text = text.strip()
+        if not text:
+            raise VoiceError("cannot synthesize empty text")
+        body = {
+            "text": text,
+            "model_id": self.model_id,
+            "output_format": self.output_format,
+            "voice_settings": {
+                "stability": 0.45,
+                "similarity_boost": 0.75,
+                "style": 0.0,
+                "use_speaker_boost": True,
+            },
+        }
+        import httpx
+
+        try:
+            response = await self._client.post(
+                f"/text-to-speech/{self.voice_id}", json=body)
+        except httpx.HTTPError as exc:
+            raise VoiceError(f"ElevenLabs TTS request failed: {exc}") from exc
+        if response.status_code in {401, 403}:
+            raise NotConfiguredError("ElevenLabs credentials rejected")
+        if response.status_code >= 400:
+            raise VoiceError(f"ElevenLabs TTS failed ({response.status_code})")
+        rate = self._rate_map.get(self.output_format, 24000)
+        return _pcm16_wav_bytes(response.content, rate)
+
+    async def close(self) -> None:
+        await self._client.aclose()
+
+
+class FallbackTTS:
+    name = "fallback"
+    sample_rate = 0
+
+    def __init__(self, primary: TTSProvider, fallback: TTSProvider) -> None:
+        self._primary = primary
+        self._fallback = fallback
+        self._warned = False
+
+    async def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        try:
+            return await self._primary.synthesize(text)
+        except (VoiceError, NotConfiguredError) as exc:
+            if not self._warned:
+                log.warning("tts fallback engaged", extra={
+                    "primary": self._primary.name,
+                    "fallback": self._fallback.name,
+                    "reason": exc.message,
+                })
+                self._warned = True
+            return await self._fallback.synthesize(text)
+
+    async def close(self) -> None:
+        for provider in (self._primary, self._fallback):
+            try:
+                await provider.close()
+            except Exception:
+                pass
+
+
 # --------------------------------------------------------------------------- #
 # helpers
 # --------------------------------------------------------------------------- #
@@ -355,6 +437,26 @@ def build_tts(settings: Settings) -> TTSProvider:
             settings.voice.fish_audio_format,
             timeout_s=settings.llm.timeout_s,
         )
+    if provider == "elevenlabs":
+        key = resolve_secret(settings.voice.elevenlabs_api_key_env)
+        if not key:
+            raise NotConfiguredError(
+                f"voice.tts_provider=elevenlabs requires "
+                f"${settings.voice.elevenlabs_api_key_env}")
+        primary = ElevenLabsTTS(
+            settings.voice.elevenlabs_base_url, key,
+            settings.voice.elevenlabs_voice_id,
+            settings.voice.elevenlabs_model_id,
+            settings.voice.elevenlabs_output_format,
+            timeout_s=settings.llm.timeout_s,
+        )
+        try:
+            import pyttsx3  # noqa: F401
+        except ImportError:
+            return primary
+        fallback = Pyttsx3TTS(rate=_pyttsx3_rate(settings.voice.tts_rate),
+                              voice=settings.voice.tts_voice or None)
+        return FallbackTTS(primary, fallback)
     if provider == "gemini_tts":
         key = resolve_secret(settings.voice.gemini_api_key_env)
         if not key:

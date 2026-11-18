@@ -80,6 +80,7 @@ class Topics:
     VOICE_UTTERANCE = "voice.utterance"    # final user utterance
     VOICE_BARGE_IN = "voice.barge_in"
     VOICE_SPEAK = "voice.speak"            # request to speak response text
+    VOICE_LINE = "voice.line"              # one spoken line, emitted before TTS
     VOICE_SKIPPED = "voice.skipped"        # feature disabled / not configured
     VOICE_ERROR = "voice.error"            # provider or playback failure
     VOICE_TOGGLE = "voice.toggle"          # enable/disable at runtime (command)

@@ -69,44 +69,59 @@ class GestureController:
         self._hand_lost = True     # no hand announced yet
         self._last_cursor_ts = 0.0
         self._abandon_open = False  # set when a camera-open attempt timed out
+        self._start_lock = asyncio.Lock()
 
     # ------------------------------------------------------------------ life
     async def start(self) -> None:
-        if not self.settings.enabled:
-            self.unavailable_reason = "vision.enabled = false in config"
-            await self._publish_state("stopped", reason=self.unavailable_reason)
-            return
-        try:
-            timeout = self.settings.camera_open_timeout_s
-            self._abandon_open = False
-            open_camera = asyncio.to_thread(self._open_camera)
-            if timeout and timeout > 0:
-                await asyncio.wait_for(open_camera, timeout=timeout)
-            else:
-                await open_camera
-            await asyncio.to_thread(self._open_landmarker)
-        except asyncio.TimeoutError:
-            self._abandon_open = True   # tell the stuck thread to release if it opens
-            self.unavailable_reason = (
-                f"camera did not open within {self.settings.camera_open_timeout_s:.0f}s")
-            await self._publish_state("error", reason=self.unavailable_reason)
-            log.warning("gesture tracking unavailable",
-                        extra={"reason": self.unavailable_reason})
-            await asyncio.to_thread(self._release_all)
-            return
-        except VisionError as exc:
-            self.unavailable_reason = exc.message
-            await self._publish_state("error", reason=exc.message)
-            log.warning("gesture tracking unavailable", extra={"reason": exc.message})
-            await asyncio.to_thread(self._release_all)
-            return
+        async with self._start_lock:
+            if self.available or self._running:
+                await self._publish_state("running")
+                return
+            if not self.settings.enabled:
+                self.unavailable_reason = "vision.enabled = false in config"
+                await self._publish_state("stopped", reason=self.unavailable_reason)
+                return
+            try:
+                timeout = self.settings.camera_open_timeout_s
+                self._abandon_open = False
+                open_camera = asyncio.to_thread(self._open_camera)
+                if timeout and timeout > 0:
+                    await asyncio.wait_for(open_camera, timeout=timeout)
+                else:
+                    await open_camera
+                if not self.settings.enabled:
+                    self._abandon_open = True
+                    await asyncio.to_thread(self._release_all)
+                    await self._publish_state("stopped", reason="vision disabled")
+                    return
+                await asyncio.to_thread(self._open_landmarker)
+            except asyncio.TimeoutError:
+                self._abandon_open = True   # tell the stuck thread to release if it opens
+                self.unavailable_reason = (
+                    f"camera did not open within {self.settings.camera_open_timeout_s:.0f}s")
+                await self._publish_state("error", reason=self.unavailable_reason)
+                log.warning("gesture tracking unavailable",
+                            extra={"reason": self.unavailable_reason})
+                await asyncio.to_thread(self._release_all)
+                return
+            except VisionError as exc:
+                self.unavailable_reason = exc.message
+                await self._publish_state("error", reason=exc.message)
+                log.warning("gesture tracking unavailable", extra={"reason": exc.message})
+                await asyncio.to_thread(self._release_all)
+                return
 
-        self.available = True
-        self._running = True
-        self._task = asyncio.create_task(self._loop(), name="gesture-loop")
-        await self._publish_state("running")
-        log.info("gesture tracking started", extra={
-            "camera": self.settings.camera_index, "model": self.settings.model_path})
+            if not self.settings.enabled:
+                self._abandon_open = True
+                await asyncio.to_thread(self._release_all)
+                await self._publish_state("stopped", reason="vision disabled")
+                return
+            self.available = True
+            self._running = True
+            self._task = asyncio.create_task(self._loop(), name="gesture-loop")
+            await self._publish_state("running")
+            log.info("gesture tracking started", extra={
+                "camera": self.settings.camera_index, "model": self.settings.model_path})
 
     async def stop(self) -> None:
         self._running = False
@@ -145,12 +160,29 @@ class GestureController:
                 "opencv-python is required for camera input (pip install opencv-python)"
             ) from exc
 
+        backend_candidates: list[int | None] = [None]
+        if sys.platform == "win32":
+            preferred: list[int] = []
+            for name in ("CAP_DSHOW", "CAP_MSMF", "CAP_ANY"):
+                backend = getattr(cv2, name, None)
+                if backend is not None and backend not in preferred:
+                    preferred.append(backend)
+            if preferred:
+                backend_candidates = preferred
+        else:
+            cap_any = getattr(cv2, "CAP_ANY", None)
+            if cap_any is not None:
+                backend_candidates = [cap_any]
+
         capture = None
-        for backend_filter in (None, getattr(cv2, "CAP_DSHOW", None),
-                               getattr(cv2, "CAP_ANY", None)):
+        seen: set[int | None] = set()
+        for backend in backend_candidates:
+            if backend in seen:
+                continue
+            seen.add(backend)
             try:
-                cap = cv2.VideoCapture(self.settings.camera_index,
-                                       backend_filter if backend_filter is not None else cv2.CAP_ANY)
+                cap = cv2.VideoCapture(self.settings.camera_index) if backend is None \
+                    else cv2.VideoCapture(self.settings.camera_index, backend)
             except Exception:  # noqa: BLE001
                 continue
             if cap.isOpened():
