@@ -1,5 +1,11 @@
-const DONE_KEY = 'sakkath.onboarded.v1';
+/**
+ * Onboarding.js — four-step first run: pick a buddy, connect a model,
+ * choose voice/companion defaults, then a shortcut summary.
+ */
+import { CHARACTERS, characterById } from '../core/buddies.js';
+import { preferences } from '../core/preferences.js';
 
+const DONE_KEY = 'sakkath.onboarded.v1';
 const $ = (id) => document.getElementById(id);
 
 export class Onboarding {
@@ -20,6 +26,47 @@ export class Onboarding {
     $('btnOnboardSkip')?.addEventListener('click', () => this._skip());
     $('btnOnboardKey')?.addEventListener('click', () => this._saveKey());
     $('btnOnboardDetect')?.addEventListener('click', () => this._detect());
+    this._renderBuddies();
+  }
+
+  _renderBuddies() {
+    const host = $('obBuddies');
+    if (!host) return;
+    host.replaceChildren();
+    for (const buddy of CHARACTERS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.buddy = buddy.id;
+      button.setAttribute('aria-pressed', String(preferences.get('onboarding.buddyChosen', false)
+        ? buddy.id === preferences.get('onboarding.buddyId') : buddy.id === 'sakkath'));
+      button.innerHTML = `${buddy.icon}<span>${buddy.name}</span>`;
+      button.addEventListener('click', () => this._chooseBuddy(buddy.id));
+      host.appendChild(button);
+    }
+  }
+
+  _chooseBuddy(id) {
+    preferences.set('onboarding.buddyId', id);
+    preferences.set('onboarding.buddyChosen', true);
+    document.querySelectorAll('#obBuddies [data-buddy]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.buddy === id));
+    });
+    const buddy = characterById(id);
+    const status = $('obBuddyStatus');
+    if (status && buddy) status.textContent = `${buddy.name} selected. Voice: ${buddy.voice}.`;
+    this._saveBuddy();
+  }
+
+  async _saveBuddy() {
+    const id = preferences.get('onboarding.buddyId', 'sakkath');
+    try {
+      await this.ws.request('settings.update', {
+        changes: { 'ui.companion.character': id === 'sakkath' ? 'orb'
+          : id === 'haavu' ? 'reticle' : 'hex' },
+      }, 20000);
+    } catch (_err) {
+      /* local buddy selection still applies if the backend is offline */
+    }
   }
 
   maybeShow() {
@@ -35,8 +82,8 @@ export class Onboarding {
     this.root.classList.add('show');
     this.root.setAttribute('aria-hidden', 'false');
     this._render();
+    this._renderBuddies();
     this._prefill();
-    setTimeout(() => $('obProvider')?.focus(), 50);
   }
 
   hide() {
@@ -150,19 +197,14 @@ export class Onboarding {
   }
 
   async _next() {
-    if (this.index === 0 && !(await this._saveModel())) return;
-    if (this.index === 1 && !(await this._saveVoice())) return;
+    if (this.index === 0) await this._saveBuddy();
+    if (this.index === 1 && !(await this._saveModel())) return;
+    if (this.index === 2 && !(await this._saveVoice())) return;
     if (this.index >= this.steps.length - 1) {
       this._finish();
       return;
     }
     this.index += 1;
-    this._render();
-  }
-
-  _back() {
-    if (this.index === 0) return;
-    this.index -= 1;
     this._render();
   }
 
@@ -179,7 +221,7 @@ export class Onboarding {
     } catch (error) {
       const status = $('obStatus');
       if (status) status.textContent = `Could not save model: ${error.message}`;
-      return false;
+      return true;
     }
   }
 
@@ -188,14 +230,21 @@ export class Onboarding {
     if ($('obVoice')) changes['voice.enabled'] = $('obVoice').checked;
     if ($('obCompanion')) changes['ui.companion.enabled'] = $('obCompanion').checked;
     if ($('obCharacter')) changes['ui.companion.character'] = $('obCharacter').value;
+    if (!Object.keys(changes).length) return true;
     try {
       await this.ws.request('settings.update', { changes }, 20000);
       return true;
     } catch (error) {
       const status = $('obVoiceStatus');
       if (status) status.textContent = `Could not save preferences: ${error.message}`;
-      return false;
+      return true;
     }
+  }
+
+  _back() {
+    if (this.index === 0) return;
+    this.index -= 1;
+    this._render();
   }
 
   _finish() {

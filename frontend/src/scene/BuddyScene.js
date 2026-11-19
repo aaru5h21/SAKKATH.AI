@@ -408,8 +408,16 @@ export class BuddyScene {
     this._switchAt = 0;
     this._blinkAt = 2;
     this._blinkV = 0;
+    this._gaze = { x: 0, y: 0 };
+    this._gazeEnabled = false;
 
     this.setCharacter(BUILD_IDS[0]);
+  }
+
+  setGaze(x, y) {
+    this._gaze.x = Math.max(-1, Math.min(1, Number(x) || 0));
+    this._gaze.y = Math.max(-1, Math.min(1, Number(y) || 0));
+    this._gazeEnabled = true;
   }
 
   setAccent(hex) {
@@ -464,6 +472,10 @@ export class BuddyScene {
     if (state === 'listening') {
       lx = 0;
       ly = -0.1;
+    }
+    if (this._gazeEnabled && state !== 'speaking') {
+      lx = lx * 0.25 + this._gaze.x * 0.75;
+      ly = ly * 0.25 + this._gaze.y * 0.75;
     }
 
     const r = this.current.root;

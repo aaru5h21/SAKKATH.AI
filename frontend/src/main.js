@@ -1,8 +1,8 @@
 /**
  * main.js — bootstrap and glue.
  *
- * Wiring only: WS events → status/3D scene; UI actions → WS commands.
- * Layout: big state + status line + chat.
+ * Wiring only: WS events → status/scene/HUD; UI actions → WS commands.
+ * Layout: logo + state readout with Stop + answer zone + ask bar + picker.
  */
 import { SceneManager } from './scene/SceneManager.js';
 import { AppState } from './core/state.js';
@@ -14,6 +14,16 @@ import { GestureUIBridge } from './hand/GestureUIBridge.js';
 import { VisualPanel } from './ui/VisualPanel.js';
 import { SettingsPanel } from './ui/SettingsPanel.js';
 import { Onboarding } from './ui/Onboarding.js';
+import { preferences } from './core/preferences.js';
+import { setLanguage, t } from './core/i18n.js';
+import { usage } from './core/usage.js';
+import { Menus } from './ui/Menus.js';
+import { QuickActions } from './ui/QuickActions.js';
+import { TranscriptDrawer } from './ui/TranscriptDrawer.js';
+import { KeyboardShortcuts } from './ui/KeyboardShortcuts.js';
+import { Splash } from './ui/Splash.js';
+import { DailyBriefing } from './ui/DailyBriefing.js';
+import { greeting, IdleJokes } from './ui/Polish.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -32,13 +42,47 @@ const bridge = new GestureUIBridge({
 });
 
 const ws = new WSClient(bus);
-const settingsPanel = new SettingsPanel(ws, toast);
+const splash = new Splash({
+  reduced: preferences.get('look.reduceMotion')
+    || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches),
+});
+const settingsPanel = new SettingsPanel(ws, toast, { prefs: preferences, onChange: applyPreference });
 const onboarding = new Onboarding(ws, toast);
+const transcriptDrawer = new TranscriptDrawer({ toast });
+const quickActions = new QuickActions({
+  toast,
+  onPrompt: (prompt) => {
+    const input = $('chatInput');
+    if (input) { input.value = prompt; input.focus(); }
+    submitChat();
+  },
+  onSend: (text) => {
+    if (!text || !ws.connected) return;
+    ws.send('chat.submit', { text: `Send this draft: ${text}` });
+  },
+});
+const menus = new Menus({
+  prefs: preferences,
+  toast,
+  onTeamChange: (name) => toast(`Workspace: ${name}`, 'ok'),
+});
+const dailyBriefing = new DailyBriefing({
+  prefs: preferences,
+  toast,
+  onBrief: () => {
+    if (!ws.connected) return;
+    const text = t('briefing.run');
+    state.pushTranscript({ role: 'user', text });
+    ws.send('chat.submit', { text, source: 'briefing' });
+    usage.record('briefing');
+  },
+});
 
 // ══════════════════════════════════════════════════════════ HUD helpers ══
 
 function toast(text, kind = 'info', ttl = 4200) {
   const box = $('toasts');
+  if (!box) return;
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = text;
@@ -88,43 +132,25 @@ function showToolActivity(data) {
     terminal ? 2400 : 60000);
 }
 
-const STATE_LABEL = {
-  IDLE: 'Standing by',
-  LISTENING: 'Listening',
-  THINKING: 'Thinking',
-  SPEAKING: 'Answering',
-  EXECUTING: 'Executing',
-  ERROR: 'Error',
-  OFF: 'Standby',
+const STATE_GLOW = {
+  IDLE: '#5ED3F3', LISTENING: '#5cffb1', THINKING: '#FFD60A',
+  SPEAKING: '#C48BFF', EXECUTING: '#FF7A59', ERROR: '#ff4d6d', OFF: '#8FA6D6',
 };
 
-const STATE_PHRASE = {
-  IDLE: 'Ask me anything. I answer straight, no chat.',
-  LISTENING: 'Go ahead, I am listening.',
-  THINKING: 'Working it out...',
-  SPEAKING: 'Here you go.',
-  EXECUTING: 'Executing directive...',
-  ERROR: 'Something needs attention.',
-  OFF: 'Standby.',
-};
+let _captionTimer = 0;
 
 function showReply(text) {
   if (!text) return;
   const caption = $('caption');
-  if (caption) caption.textContent = text.length > 240 ? `${text.slice(0, 240)}…` : text;
+  if (!caption) return;
+  caption.textContent = text.length > 240 ? `${text.slice(0, 240)}…` : text;
+  caption.classList.remove('faded');
+  clearTimeout(_captionTimer);
+  _captionTimer = setTimeout(() => caption.classList.add('faded'), 8000);
 }
 
 function renderTranscript(entry) {
-  const lines = $('transcriptLines');
-  if (!lines || !entry?.text) return;
-  const row = document.createElement('p');
-  row.className = `transcript-line ${entry.role === 'user' ? 'user' : 'assistant'}`;
-  const label = document.createElement('b');
-  label.textContent = entry.role === 'user' ? 'YOU' : 'AI';
-  row.append(label, document.createTextNode(` ${entry.text}`));
-  lines.appendChild(row);
-  while (lines.children.length > 80) lines.removeChild(lines.firstChild);
-  lines.scrollTop = lines.scrollHeight;
+  transcriptDrawer.add(entry);
 }
 
 function hexToRgb(hex) {
@@ -136,31 +162,51 @@ function hexToRgb(hex) {
 
 function renderState() {
   const name = state.assistantState || 'IDLE';
-  $('coreState').textContent = STATE_LABEL[name] || name;
-  $('coreLine').textContent = STATE_PHRASE[name] || STATE_PHRASE.IDLE;
+  if ($('coreState')) $('coreState').textContent = t(`state.${name}`);
+  if ($('coreLine')) $('coreLine').textContent = t(`phrase.${name}`);
+  document.documentElement.style.setProperty('--state-glow', STATE_GLOW[name] || STATE_GLOW.IDLE);
+  document.body.dataset.state = String(name).toLowerCase();
   document.querySelectorAll('#stateChips [data-state]').forEach((chip) => {
     chip.classList.toggle('active', chip.dataset.state === name);
   });
+  if ($('stopLabel')) $('stopLabel').textContent = t('ui.stop').toUpperCase();
 }
 
-function renderBuddy() {
+function renderConnection() {
+  const online = !!state.connected;
+  const dot = $('connDot');
+  const banner = $('connectionBanner');
+  dot?.classList.toggle('online', online);
+  dot?.classList.toggle('retrying', !online);
+  if (dot) dot.title = online ? t('ui.online') : t('ui.offline');
+  if (banner) {
+    banner.hidden = online;
+    banner.textContent = t('ui.retrying');
+  }
+}
+
+function renderBuddy(typed = false) {
   const character = characterById(state.character) || CHARACTERS[0];
-  document.documentElement.style.setProperty('--accent', character.accent);
-  document.documentElement.style.setProperty('--cyan', character.accent);
-  document.documentElement.style.setProperty('--cyan-rgb', hexToRgb(character.accent));
-  $('buddyName').textContent = character.name;
-  $('buddyKn').textContent = character.kn;
-  $('buddyRole').textContent = character.voice
-    ? `${character.role}  |  ${character.voice}`
-    : character.role;
-  $('chatInput').placeholder = `Ask ${character.name}: brief me, triage my inbox...`;
-  $('caption').textContent = `Ask ${character.name} anything. I answer straight, no chat.`;
+  const follows = preferences.get('look.accentFollowsBuddy', true);
+  const accent = follows ? character.accent : '#FFD60A';
+  document.documentElement.style.setProperty('--accent', accent);
+  document.documentElement.style.setProperty('--cyan', accent);
+  document.documentElement.style.setProperty('--cyan-rgb', hexToRgb(accent));
+  if ($('buddyName')) $('buddyName').textContent = character.name;
+  if ($('buddyKn')) $('buddyKn').textContent = character.kn;
+  if ($('buddyRole')) $('buddyRole').textContent = character.voice
+    ? `${character.role}  |  ${character.voice}` : character.role;
+  if ($('chatInput')) $('chatInput').placeholder = t('ui.askPlaceholder', { name: character.name });
+  if (!typed) showReply(`${greeting()}, ${character.name}. ${t('phrase.IDLE')}`);
+
   const meta = $('meta');
-  meta.replaceChildren();
-  const voiceChip = document.createElement('span');
-  voiceChip.className = 'chip';
-  voiceChip.textContent = character.voice;
-  meta.appendChild(voiceChip);
+  if (meta) {
+    meta.replaceChildren();
+    const voiceChip = document.createElement('span');
+    voiceChip.className = 'chip';
+    voiceChip.textContent = preferences.get('voice.profile') || character.voice;
+    meta.appendChild(voiceChip);
+  }
   document.querySelectorAll('#picker .pick').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.character === state.character));
   });
@@ -169,13 +215,19 @@ function renderBuddy() {
 
 function showConfirm(payload) {
   const card = $('confirmCard');
+  if (!card) return;
   if (!payload) { card.classList.remove('show'); return; }
   $('confirmDesc').textContent = payload.description || payload.tool || 'confirm';
   const args = payload.args || {};
   $('confirmArgs').textContent = Object.keys(args).length
-    ? JSON.stringify(args).slice(0, 180)
-    : 'no arguments';
+    ? JSON.stringify(args).slice(0, 180) : 'no arguments';
   card.classList.add('show');
+}
+
+const DRAFT_PATTERN = /^\s*(to|subject|dear|hi|hello)\b|\b(draft|proposed reply|here'?s a (short )?reply)\b/i;
+
+function isDraft(text) {
+  return typeof text === 'string' && text.length > 40 && DRAFT_PATTERN.test(text);
 }
 
 // ═══════════════════════════════════════════════════ reminders panel ══
@@ -235,9 +287,9 @@ function renderReminders() {
   $('reminderEmpty').style.display = state.reminders.length ? 'none' : 'block';
   const btn = $('btnReminders');
   btn.textContent = state.reminders.length
-    ? `REMINDERS ${state.reminders.length}`
-    : 'REMINDERS';
+    ? `${t('reminders')} ${state.reminders.length}` : t('reminders');
   btn.classList.toggle('on', state.reminders.length > 0);
+  menus.setReminderCount(state.reminders.length);
 }
 
 function toggleReminders(force) {
@@ -285,19 +337,9 @@ $('reminderForm').addEventListener('submit', async (event) => {
 });
 
 bus.subscribe('state.reminders', () => renderReminders());
-
-bus.subscribe('reminder.created', (_t, d) => {
-  if (d?.reminder) state.upsertReminder(d.reminder);
-});
-
-bus.subscribe('reminder.snoozed', (_t, d) => {
-  if (d?.reminder) state.upsertReminder(d.reminder);
-});
-
-bus.subscribe('reminder.cancelled', (_t, d) => {
-  if (d?.reminder?.id) state.removeReminder(d.reminder.id);
-});
-
+bus.subscribe('reminder.created', (_t, d) => { if (d?.reminder) state.upsertReminder(d.reminder); });
+bus.subscribe('reminder.snoozed', (_t, d) => { if (d?.reminder) state.upsertReminder(d.reminder); });
+bus.subscribe('reminder.cancelled', (_t, d) => { if (d?.reminder?.id) state.removeReminder(d.reminder.id); });
 bus.subscribe('reminder.fired', (_t, d) => {
   const reminder = d?.reminder;
   if (!reminder) return;
@@ -307,12 +349,56 @@ bus.subscribe('reminder.fired', (_t, d) => {
   refreshReminders();
 });
 
+// ════════════════════════════════════════════════════ preferences ══
+
+function applyPreference(path, value) {
+  if (path === 'language') {
+    setLanguage(value);
+    quickActions.applyLanguage();
+    transcriptDrawer.applyLanguage();
+    renderState();
+    renderBuddy(true);
+  } else if (path === 'look.reduceMotion') {
+    document.body.classList.toggle('reduce-motion', !!value);
+    splash.reduced = !!value;
+  } else if (path === 'look.lowPower3D') {
+    scene.setLowPower(!!value);
+  } else if (path === 'look.accentFollowsBuddy') {
+    renderBuddy(true);
+  } else if (path === 'voice.profile' || path === 'voice.pitch' || path === 'voice.speed') {
+    renderBuddy(true);
+  } else if (path === 'voice.wakeWord') {
+    const words = String(value || '').split(/[,;|]/).map((w) => w.trim()).filter(Boolean);
+    ws.request('settings.update', {
+      changes: { 'voice.wake_words': words.length ? words : ['sakkath'] },
+    }).catch(() => {});
+  } else if (path === 'team.name') {
+    const btn = $('btnAccount');
+    if (btn) btn.textContent = String(value || 'P').slice(0, 2).toUpperCase();
+  } else if (path === 'about.backendUrl') {
+    ws.setEndpoint(String(value || '').trim() || undefined)
+      .catch((err) => toast(`backend link failed · ${err.message}`, 'error'));
+  } else if (path === 'privacy.rememberPreferences') {
+    if (!value) toast('Preferences stay on this device for this session.', 'info');
+  }
+}
+
+function applyAllPreferences() {
+  setLanguage(preferences.get('language', 'en-IN'));
+  document.body.classList.toggle('reduce-motion', !!preferences.get('look.reduceMotion'));
+  scene.setLowPower(!!preferences.get('look.lowPower3D'));
+  const btn = $('btnAccount');
+  if (btn) btn.textContent = String(preferences.get('team.name', 'Personal')).slice(0, 2).toUpperCase();
+  renderBuddy(true);
+}
+
+preferences.subscribe(applyPreference);
+
 // ══════════════════════════════════════════════════════════ bus wiring ══
 
 bus.subscribe('assistant.state', (_t, d) => {
   if (d?.state) state.setAssistantState(d.state);
 });
-
 bus.subscribe('state.assistant', () => renderState());
 bus.subscribe('state.character', () => renderBuddy());
 
@@ -324,28 +410,34 @@ for (const character of CHARACTERS) {
   button.setAttribute('aria-pressed', 'false');
   button.setAttribute('aria-label', `Pick ${character.name}`);
   button.innerHTML = `<span class="mini" style="--mini:${character.accent}">${character.icon}</span>${character.name}`;
-  button.addEventListener('click', () => state.setCharacter(character.id));
+  button.addEventListener('click', () => {
+    state.setCharacter(character.id);
+    preferences.set('onboarding.buddyId', character.id);
+    preferences.set('onboarding.buddyChosen', true);
+    usage.record('buddy');
+  });
   $('picker').appendChild(button);
 }
 
-state.bus.subscribe('transcript', (_t, entry) => renderTranscript(entry));
+state.bus.subscribe('transcript', (_t, entry) => {
+  renderTranscript(entry);
+  if (entry?.role === 'user') usage.record('chat');
+});
 
 bus.subscribe('assistant.transcript', (_t, d) => {
   if (!d || !d.text) return;
-  if (d.role === 'assistant') showReply(d.text);
+  if (d.role === 'assistant') {
+    if (isDraft(d.text)) quickActions.showDraft(d.text, 'draft');
+    else showReply(d.text);
+  }
 });
 
-bus.subscribe('voice.line', (_t, d) => {
-  if (d?.text) state.pushTranscript({ role: 'assistant', text: d.text });
-});
-
+bus.subscribe('voice.line', (_t, d) => { if (d?.text) state.pushTranscript({ role: 'assistant', text: d.text }); });
 bus.subscribe('voice.utterance', (_t, d) => {
-  if (d?.text) state.pushTranscript({ role: 'user', text: d.text });
+  if (d?.text) { state.pushTranscript({ role: 'user', text: d.text }); usage.record('voice'); }
 });
 
 bus.subscribe('tool.pending', (_t, d) => {
-  // The broker only accepts the owner's decision — don't show the card on
-  // other clients (their approval would be silently ignored).
   const own = ws.hello?.client_id;
   if (d?.client_id && own && d.client_id !== own) return;
   state.setPendingConfirm(d);
@@ -365,6 +457,11 @@ bus.subscribe('tool.status', (_t, d) => {
     const noun = d.tool ? `${d.tool} ` : '';
     toast(`${noun}${d.status}${d.error ? ` · ${d.error}` : ''}`,
       d.status === 'ok' ? 'ok' : d.status === 'denied' ? 'info' : 'error');
+    if (d.status === 'ok') {
+      usage.record('tool');
+      splash.sparkle();
+      if (/calendar|event|reminder/i.test(d.tool || '')) toast(t('event.created'), 'ok');
+    }
   }
 });
 
@@ -374,7 +471,6 @@ bus.subscribe('tool.executed', (_t, d) => {
 });
 
 bus.subscribe('audio.frame', (_t, d) => audio.push(d));
-
 bus.subscribe('hand.cursor', (_t, d) => {
   if (!d) return;
   cursor.push(d);
@@ -382,39 +478,43 @@ bus.subscribe('hand.cursor', (_t, d) => {
   state.cursor.visible = (d.confidence ?? 1) > 0.01;
   state.cursor.pinching = !!d.pinching;
 });
+bus.subscribe('gesture.event', (_t, d) => { if (d) bridge.handle(d.name, d.data || {}); });
 
-bus.subscribe('gesture.event', (_t, d) => {
-  if (!d) return;
-  bridge.handle(d.name, d.data || {});
-});
+function setCameraButtons(available, starting = false) {
+  const btn = $('btnCam');
+  if (!btn) return;
+  btn.classList.toggle('on', !!available && !starting);
+  btn.classList.toggle('none', !available);
+  btn.setAttribute('aria-pressed', String(!!available && !starting));
+  btn.title = starting ? 'CAM …' : available ? 'CAM ON' : 'CAM OFF';
+}
 
 bus.subscribe('camera.state', (_t, d) => {
   const starting = d?.state === 'starting';
   state.cameraAvailable = d?.available === true || d?.state === 'running';
-  const btn = $('btnCam');
-  btn.classList.toggle('on', state.cameraAvailable === true);
-  btn.classList.toggle('none', state.cameraAvailable !== true);
-  btn.textContent = starting ? 'CAM …' : (state.cameraAvailable ? 'CAM ON' : 'CAM OFF');
+  setCameraButtons(state.cameraAvailable, starting);
   if (d?.state === 'error' && d.reason) toast(`camera · ${d.reason}`, 'error', 6000);
 });
 
 function setVoiceButtons(available, starting = false, unavailable = false) {
   const top = $('btnVoice');
   const inline = $('btnMic');
-  const text = starting ? 'MIC …' : unavailable ? 'MIC N/A' : available ? 'MIC ON' : 'MIC OFF';
-  top.textContent = text;
-  top.classList.toggle('on', !!available && !starting && !unavailable);
-  top.classList.toggle('none', !available || unavailable);
-  inline.textContent = starting ? '…' : 'MIC';
-  inline.classList.toggle('on', !!available && !starting && !unavailable);
-  inline.setAttribute('aria-pressed', String(!!available && !starting && !unavailable));
+  const on = !!available && !starting && !unavailable;
+  if (top) {
+    top.classList.toggle('on', on);
+    top.classList.toggle('none', !on);
+    top.setAttribute('aria-pressed', String(on));
+    top.title = starting ? 'MIC …' : unavailable ? 'MIC N/A' : on ? 'MIC ON' : 'MIC OFF';
+  }
+  if (inline) {
+    inline.textContent = starting ? '…' : 'MIC';
+    inline.classList.toggle('on', on);
+    inline.setAttribute('aria-pressed', String(on));
+  }
 }
 
 bus.subscribe('voice.state', (_t, d) => {
-  if (d?.state === 'STARTING') {
-    setVoiceButtons(false, true);
-    return;
-  }
+  if (d?.state === 'STARTING') { setVoiceButtons(false, true); return; }
   if (d?.available == null) return;
   const failed = String(d.state || '').toLowerCase() === 'error';
   state.voiceAvailable = !!d.available && !failed;
@@ -427,28 +527,23 @@ bus.subscribe('voice.skipped', (_t, d) => {
   setVoiceButtons(false, false, true);
   toast(`voice unavailable · ${d?.reason || 'not configured'}`, 'info', 6000);
 });
-
 bus.subscribe('voice.error', (_t, d) => toast(`voice · ${d?.error || 'error'}`, 'error'));
 
 bus.subscribe('transport.state', (_t, d) => {
   const wasConnected = state.connected;
   state.connected = !!d?.connected;
   if (!state.connected && wasConnected && !d?.intentional) {
-    toast('connection lost — retrying', 'info');
+    toast(t('ui.retrying'), 'info');
   }
+  renderConnection();
   if (state.connected) refreshReminders();
 });
-
 bus.subscribe('transport.auth', (_t, d) => {
   if (d?.authed) state.connected = true;
   else toast('access denied', 'error');
+  renderConnection();
 });
-
-bus.subscribe('transport.retrying', () => {});
-
-bus.subscribe('transport.latency', (_t, d) => {
-  if (d?.ms != null) state.latencyMs = d.ms;
-});
+bus.subscribe('transport.latency', (_t, d) => { if (d?.ms != null) state.latencyMs = d.ms; });
 
 function availability(v) {
   if (v == null) return null;
@@ -461,50 +556,36 @@ function applySnapshot(d) {
   if (d.assistant_state) state.setAssistantState(d.assistant_state);
   if (Array.isArray(d.tools)) state.tools = d.tools;
   const voiceAvailable = availability(d.voice);
-  if (voiceAvailable != null) {
-    state.voiceAvailable = voiceAvailable;
-    setVoiceButtons(state.voiceAvailable);
-  }
+  if (voiceAvailable != null) { state.voiceAvailable = voiceAvailable; setVoiceButtons(voiceAvailable); }
   const visionAvailable = availability(d.vision);
-  if (visionAvailable != null) {
-    state.cameraAvailable = visionAvailable;
-    const btn = $('btnCam');
-    btn.classList.toggle('on', state.cameraAvailable);
-    btn.classList.toggle('none', !state.cameraAvailable);
-    btn.textContent = state.cameraAvailable ? 'CAM ON' : 'CAM OFF';
-  }
+  if (visionAvailable != null) { state.cameraAvailable = visionAvailable; setCameraButtons(visionAvailable); }
 }
 
 bus.subscribe('system.snapshot', (_t, d) => applySnapshot(d));
 bus.subscribe('system.startup', (_t, d) => applySnapshot(d));
-
-bus.subscribe('*', (topic) => {
-  if (topic !== 'log.event') state.eventCount += 1;
-});
-
-bus.subscribe('hello', (_t) => {
-  state.connected = true;
-});
-
+bus.subscribe('*', (topic) => { if (topic !== 'log.event') state.eventCount += 1; });
+bus.subscribe('hello', (_t) => { state.connected = true; renderConnection(); });
 bus.subscribe('system.error', (_t, d) => toast(d?.message || 'system error', 'error', 6000));
 
 bus.subscribe('chat.response', (_t, d) => {
   const text = d?.text || d?.reply;
-  if (text) showReply(text);
+  if (text) {
+    if (isDraft(text)) quickActions.showDraft(text, 'draft');
+    else showReply(text);
+    if (d?.stopped) toast('Stopped.', 'info');
+  }
 });
 
+bus.subscribe('ui.draft', (_t, d) => {
+  if (d?.text) quickActions.showDraft(d.text, d.kind || 'draft');
+});
 bus.subscribe('ui.toast', (_t, d) => { if (d?.text) toast(d.text, d.kind || 'info'); });
-
 bus.subscribe('ui.visual', (_t, d) => visualPanel.show(d));
 
 bus.subscribe('ui.toggle_visible', (_t, d) => {
-  if (d?.force === 'hide' || d?.force === 'show') {
-    setInterfaceHidden(d.force === 'hide');
-  } else if (typeof d?.visible === 'boolean') {
-    setInterfaceHidden(!d.visible);
-  } else {
-    setInterfaceHidden(!document.body.classList.contains('interface-hidden'));
-  }
+  if (d?.force === 'hide' || d?.force === 'show') setInterfaceHidden(d.force === 'hide');
+  else if (typeof d?.visible === 'boolean') setInterfaceHidden(!d.visible);
+  else setInterfaceHidden(!document.body.classList.contains('interface-hidden'));
 });
 
 bus.subscribe('update.status', (_t, d) => {
@@ -516,7 +597,7 @@ function setInterfaceHidden(hidden) {
   if (hidden) settingsPanel.hide();
 }
 
-// ═════════════════════════════════════════════════════════ HUD actions ══
+// ═════════════════════════════════════════════════════ HUD actions ══
 
 function submitChat() {
   const input = $('chatInput');
@@ -529,28 +610,29 @@ function submitChat() {
 
 $('chatBar').addEventListener('submit', (e) => { e.preventDefault(); submitChat(); });
 
-$('btnArea').addEventListener('click', async () => {
+async function askArea() {
   try {
     await ws.request('screen.ask_area', {}, 15000);
     toast('drag a rectangle on screen to capture context', 'info', 6000);
   } catch (err) {
     toast(`area capture failed - ${err.message}`, 'error');
   }
-});
+}
+$('btnArea').addEventListener('click', askArea);
 
-$('btnStop').addEventListener('click', async () => {
+async function stopAssistant() {
   try {
     await ws.request('assistant.stop', {}, 10000);
     toast('stopped', 'info');
+    quickActions.hide();
   } catch (err) {
     toast(`stop failed - ${err.message}`, 'error');
   }
-});
-
+}
+$('btnStop').addEventListener('click', stopAssistant);
 $('btnRestoreHud').addEventListener('click', () => setInterfaceHidden(false));
 
-async function toggleVoice() {
-  const on = state.voiceAvailable !== true;
+async function setVoice(on) {
   if (on) setVoiceButtons(false, true);
   try {
     await ws.request('voice.toggle', { on });
@@ -562,19 +644,19 @@ async function toggleVoice() {
   }
 }
 
+function toggleVoice() { return setVoice(state.voiceAvailable !== true); }
 $('btnVoice').addEventListener('click', toggleVoice);
 $('btnMic').addEventListener('click', toggleVoice);
 
 $('btnCam').addEventListener('click', async () => {
-  const btn = $('btnCam');
   const on = state.cameraAvailable !== true;
-  if (on) btn.textContent = 'CAM …';
+  if (on) setCameraButtons(false, true);
   try {
     await ws.request('vision.toggle', { on });
     if (on) toast('camera on — show your hand', 'info');
-    else btn.textContent = 'CAM OFF';
+    else setCameraButtons(false);
   } catch (err) {
-    btn.textContent = state.cameraAvailable ? 'CAM ON' : 'CAM OFF';
+    setCameraButtons(state.cameraAvailable);
     toast(`camera toggle failed · ${err.message}`, 'error');
   }
 });
@@ -598,27 +680,43 @@ $('confirmDeny').addEventListener('click', async () => {
   } catch (err) { toast(err.message, 'error'); }
 });
 
+menus.bindBriefing(() => dailyBriefing.runNow());
+
+new KeyboardShortcuts({
+  prefs: preferences,
+  onTalkDown: () => setVoice(true),
+  onTalkUp: () => setVoice(false),
+  onStop: stopAssistant,
+  onFocus: () => { $('chatInput')?.focus(); $('chatInput')?.select(); },
+});
+
+new IdleJokes({
+  getCharacter: () => state.character,
+  show: (joke) => showReply(joke),
+});
+
+window.addEventListener('pointermove', (event) => {
+  const x = (event.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+  const y = -((event.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+  scene.setGaze(x, y);
+}, { passive: true });
+
 // ══════════════════════════════════════════════════════════ frame loop ══
 
 scene.onFrame = (dt, elapsed) => {
   const out = audio.update(dt, { state: state.assistantState });
   scene.setBuddyLevel((out.rms || 0) + (out.beat || 0) * 0.4);
-  audio.applyTargets({
-    onBloom: (v) => scene.setBloom(v),
-  });
+  audio.applyTargets({ onBloom: (v) => scene.setBloom(v) });
 
   const ndc = cursor.update(dt);
   if (cursor.visible) {
     state.cursor.x = ndc.x; state.cursor.y = ndc.y;
     bridge.update();
   } else {
-    // Hand lost / hidden: ease the camera parallax back to center instead of
-    // leaving it stuck at the last cursor position.
     bridge.onParallax(0, 0);
   }
 
-  // silence → gentle baseline glow so the scene never goes fully dead
-  if (!audio.live) {
+  if (!audio.live && !preferences.get('look.lowPower3D')) {
     scene.setBloom(0.60 + Math.sin(elapsed * 0.9) * 0.05);
   }
 };
@@ -626,14 +724,11 @@ scene.onFrame = (dt, elapsed) => {
 // ══════════════════════════════════════════════════════════════ boot ══
 
 function boot() {
-  renderBuddy();
+  applyAllPreferences();
+  renderState();
+  renderConnection();
   scene.start();
-
-  try {
-    renderState();
-  } catch (err) {
-    console.error('[hud] initial render failed', err);
-  }
+  splash.play();
 
   ws.connect().then(async () => {
     ws.send('audio.subscribe', { on: true });
@@ -647,7 +742,9 @@ function boot() {
       if (info?.ok) state.systemInfo = info.data;
     } catch (_err) { /* telemetry is best-effort */ }
     await refreshReminders();
+    renderBuddy(true);
     toast('SAKKATH online', 'ok');
+    dailyBriefing.maybeRun();
     onboarding.maybeShow();
   }).catch((err) => {
     toast(`connection failed · ${err.message}`, 'error', 8000);

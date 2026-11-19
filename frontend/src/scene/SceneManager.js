@@ -44,6 +44,7 @@ export class SceneManager {
     this.scene.add(this.buddy.group);
     this.character = DEFAULT_CHARACTER;
     this._buddyLevel = 0;
+    this._lowPower = false;
 
     const hide = new URLSearchParams(location.search).get('hide') || '';
     this._hiddenBuddy = hide.split(',').includes('buddy');
@@ -120,6 +121,18 @@ export class SceneManager {
   setCursorParallax(x, y) {
     this._camTarget.azimuth = -x * 0.28;
     this._camTarget.polar = y * 0.14;
+  }
+
+  setGaze(x, y) {
+    this.buddy.setGaze(x, y);
+  }
+
+  setLowPower(on) {
+    this._lowPower = !!on;
+    this.bloom.enabled = !this._lowPower;
+    this.renderer.setPixelRatio(this._lowPower
+      ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.resize();
   }
 
   resize() {

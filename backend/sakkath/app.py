@@ -63,6 +63,12 @@ _SETTING_SPECS: dict[str, tuple[str, Any]] = {
     "voice.tts_rate": ("str", None),
     "voice.fish_audio_reference_id": ("str", None),
     "voice.gemini_tts_voice": ("str", None),
+    "voice.wake_words": ("str_list", (1, 12)),
+    "voice.require_wake_word": ("bool", None),
+    "voice.stt_language": ("text", None),
+    "memory.store_sensitive": ("bool", None),
+    "memory.retention_days": ("int", (1, 3650)),
+    "reminders.announce": ("bool", None),
     "ui.companion.enabled": ("bool", None),
     "ui.companion.character": ("choice", {"orb", "reticle", "hex"}),
     "ui.companion.size": ("choice", {"small", "medium", "large"}),
@@ -79,9 +85,29 @@ _SETTING_SPECS: dict[str, tuple[str, Any]] = {
     "ui.hotkeys.toggle_interface": ("str", None),
     "ui.hotkeys.stop": ("str", None),
     "ui.hotkeys.toggle_companion": ("str", None),
+    "ui.language": ("str", None),
+    "ui.low_power": ("bool", None),
+    "ui.reduce_motion": ("bool", None),
+    "ui.sound_cues": ("bool", None),
+    "ui.briefing.enabled": ("bool", None),
+    "ui.briefing.time": ("str", None),
+    "ui.briefing.read_aloud": ("bool", None),
+    "ui.briefing.quiet_hours": ("text", None),
+    "ui.briefing.autoplay": ("bool", None),
+    "ui.briefing.last_played": ("text", None),
+    "ui.notify_digest.enabled": ("bool", None),
+    "ui.notify_digest.channel": ("choice", {"email", "whatsapp"}),
+    "ui.notify_digest.time": ("str", None),
+    "ui.team.name": ("str", None),
+    "ui.team.workspace": ("text", None),
 }
 
 _RESTART_PREFIXES = ("llm.", "voice.", "ui.tray.", "ui.hotkeys.")
+_LIVE_VOICE_SETTINGS = {
+    "voice.wake_words",
+    "voice.require_wake_word",
+    "voice.stt_language",
+}
 
 
 def _set_path(target: dict[str, Any], path: str, value: Any) -> None:
@@ -121,6 +147,18 @@ def _validate_setting(path: str, value: Any, spec: tuple[str, Any]) -> None:
             raise ValueError(f"{path} must be a non-empty string")
         if len(value) > 500:
             raise ValueError(f"{path} is too long")
+        return
+    if kind == "text":
+        if not isinstance(value, str) or len(value) > 500:
+            raise ValueError(f"{path} must be a string of at most 500 characters")
+        return
+    if kind == "str_list":
+        low, high = extra
+        if not isinstance(value, list) or not low <= len(value) <= high:
+            raise ValueError(f"{path} must be a list of {low} to {high} items")
+        for item in value:
+            if not isinstance(item, str) or not item.strip() or len(item) > 80:
+                raise ValueError(f"{path} items must be non-empty strings of at most 80 characters")
         return
     if kind == "choice":
         if not isinstance(value, str) or value not in extra:
@@ -681,7 +719,8 @@ class SakkathApp:
             _validate_setting(str(path), value, spec)
             validated[str(path)] = value
             parts = str(path).split(".")
-            if str(path).startswith(_RESTART_PREFIXES):
+            if (str(path).startswith(_RESTART_PREFIXES)
+                    and str(path) not in _LIVE_VOICE_SETTINGS):
                 if parts[0] == "ui" and len(parts) > 1:
                     restart.add(f"ui.{parts[1]}")
                 else:
@@ -697,6 +736,23 @@ class SakkathApp:
 
         # Swap atomically so readers don't observe a mixed old/new config.
         self.settings = updated
+        for name in ("orchestrator", "memory", "voice", "reminders",
+                     "server", "executor", "hotkeys"):
+            component = getattr(self, name, None)
+            if component is not None:
+                component.settings = updated
+
+        if {"voice.wake_words", "voice.require_wake_word"} & validated.keys():
+            wake = getattr(self.voice, "wake", None) if self.voice else None
+            if wake is not None:
+                wake.wake_words = [
+                    word.strip().lower()
+                    for word in self.settings.voice.wake_words
+                    if word.strip()
+                ]
+                wake.enabled = self.settings.voice.require_wake_word
+        if "memory.store_sensitive" in validated and self.memory is not None:
+            self.memory.policy.store_sensitive = self.settings.memory.store_sensitive
 
         try:
             stored = (json.loads(RUNTIME_SETTINGS_PATH.read_text(encoding="utf-8"))

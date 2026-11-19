@@ -653,7 +653,7 @@
     body.interface-hidden #settingsPanel,
     body.interface-hidden #toasts,
     body.interface-hidden #toolActivity,
-
+    body.interface-hidden #transcript { display: none; }
     body.interface-hidden #btnRestoreHud { display: block; }
     @media (max-width: 560px) {
       #hud { padding-inline: 12px; }
@@ -669,6 +669,221 @@
       body { transition: none; }
       .pick .mini { transition: none; }
     }
+
+    /* ── UI feature map additions ─────────────────────────────────────── */
+    :root { --state-glow: var(--accent); }
+    body::before {
+      content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: radial-gradient(60% 45% at 50% 45%, color-mix(in srgb, var(--state-glow) 12%, transparent), transparent 72%);
+      transition: background 0.6s ease;
+    }
+    #app, #hud { position: fixed; z-index: 1; }
+    .brand { display: flex; align-items: center; gap: 8px; letter-spacing: 0.04em; }
+    .brand-mark { width: 22px; height: 22px; flex: none; }
+    .brand-word { font-family: var(--display); font-weight: 800; font-size: 19px; letter-spacing: -0.02em; text-transform: lowercase; color: var(--fg); }
+    .brand-slash { color: var(--mute); font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; }
+    .conn-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: #ff4d6d; flex: none;
+      box-shadow: 0 0 9px rgba(255, 77, 109, 0.7); cursor: pointer;
+    }
+    .conn-dot.online { background: #5cffb1; box-shadow: 0 0 10px rgba(92, 255, 177, 0.7); }
+    .conn-dot.retrying { animation: conn-pulse 0.8s ease-in-out infinite; }
+    @keyframes conn-pulse { 50% { opacity: 0.25; } }
+    .controls { align-items: center; }
+    .chip.icon {
+      display: inline-grid; place-items: center; padding: 0; width: 34px; height: 34px;
+      min-height: 34px; border-radius: 50%;
+    }
+    .chip.icon svg { width: 17px; height: 17px; display: block; }
+    .chip .badge {
+      position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px;
+      border-radius: 99px; background: var(--brand); color: #100c00;
+      font-family: var(--mono); font-size: 9px; line-height: 15px; text-align: center;
+    }
+    .icon-wrap { position: relative; display: inline-flex; }
+    .popover-wrap { position: relative; }
+    .account-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--fg);
+      font-family: var(--mono); font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .popover {
+      position: absolute; right: 0; top: calc(100% + 8px); z-index: 40;
+      min-width: 232px; padding: 10px; border: 1px solid var(--line); border-radius: 6px;
+      background: rgba(10, 9, 0, 0.97); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+      color: var(--text); font-size: 11px; pointer-events: auto;
+    }
+    .popover[hidden] { display: none; }
+    .popover h4 { margin: 2px 0 8px; color: var(--cyan); font-size: 10px; letter-spacing: 0.16em; }
+    .popover label { display: block; margin: 7px 0; color: var(--mute); }
+    .popover input {
+      display: block; width: 100%; margin-top: 3px; padding: 6px 7px; border-radius: 3px;
+      border: 1px solid var(--line); background: rgba(0, 0, 0, 0.35); color: var(--text); font: inherit;
+    }
+    .popover button {
+      width: 100%; margin-top: 6px; padding: 7px; border: 1px solid var(--line);
+      border-radius: 3px; background: rgba(var(--cyan-rgb), 0.08); color: var(--cyan);
+      cursor: pointer; font: inherit; font-size: 11px; text-align: left;
+    }
+    .popover button:hover { border-color: var(--cyan); }
+    .popover .popover-hint { color: var(--mute); font-size: 10px; line-height: 1.4; margin: 8px 0 0; }
+    .readout-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .stop-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; border: 1px solid rgba(255, 77, 109, 0.5);
+      background: rgba(255, 77, 109, 0.10); color: #ff9aab; cursor: pointer;
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; pointer-events: auto;
+    }
+    .stop-btn:hover { background: rgba(255, 77, 109, 0.22); }
+    .stop-btn i { width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+    .conn-banner {
+      margin-top: 9px; padding: 7px 10px; border-left: 2px solid #ff4d6d;
+      background: rgba(255, 77, 109, 0.10); color: #ffc5cf; font-size: 11px;
+      max-width: 360px; pointer-events: auto;
+    }
+    .conn-banner[hidden] { display: none; }
+    .caption-zone { width: 100%; display: grid; place-items: center; min-height: 3.4em; }
+    #caption { transition: opacity 1.1s ease; }
+    #caption.faded { opacity: 0.32; }
+    .quick-chips { display: flex; gap: 7px; flex-wrap: wrap; justify-content: center; pointer-events: auto; }
+    .quick-chips button {
+      padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line);
+      background: rgba(22, 20, 15, 0.7); color: var(--mute); cursor: pointer;
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+    }
+    .quick-chips button:hover { border-color: var(--accent); color: var(--fg); }
+    #answerZone {
+      display: none; width: min(620px, 100%); padding: 12px 14px;
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      border-left-width: 3px; border-radius: 6px;
+      background: rgba(10, 9, 0, 0.92); pointer-events: auto;
+    }
+    #answerZone.show { display: block; }
+    .draft-head {
+      display: flex; justify-content: space-between; color: var(--accent);
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; margin-bottom: 7px;
+    }
+    #draftText { font-size: 12px; line-height: 1.5; white-space: pre-wrap; max-height: 7em; overflow-y: auto; }
+    #draftEdit {
+      width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--accent);
+      border-radius: 3px; background: rgba(0, 0, 0, 0.4); color: var(--text);
+      padding: 8px; font: inherit; font-size: 12px;
+    }
+    #draftEdit[hidden] { display: none; }
+    .draft-actions { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
+    .draft-actions button {
+      padding: 6px 13px; border-radius: 3px; border: 1px solid var(--line);
+      background: transparent; color: var(--muted); cursor: pointer;
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.09em;
+    }
+    .draft-actions #btnDraftSend { background: var(--accent); color: #0c0b09; border-color: var(--accent); }
+    .draft-actions button:hover { border-color: var(--accent); }
+    .who { display: none; }
+    #picker:hover + .who, .who:hover {
+      display: grid; position: static; z-index: auto; max-width: none; padding: 6px 10px;
+      background: rgba(10, 9, 0, 0.8); border-left: 2px solid var(--accent);
+    }
+    #buddyName { font-size: 16px; }
+    #buddyKn { font-size: 12px; }
+    #buddyRole { font-size: 11px; }
+    #transcript {
+      top: 0; right: 0; bottom: 0; z-index: 28; width: min(380px, 92vw);
+      max-height: none; height: 100vh; border: 0; border-left: 1px solid var(--line);
+      border-radius: 0; background: rgba(4, 7, 9, 0.97);
+      transform: translateX(102%); transition: transform 0.28s ease;
+    }
+    #transcript.show { transform: translateX(0); }
+    body:has(#confirmCard.show) #transcript { bottom: 0; }
+    .transcript-head { display: flex; align-items: center; justify-content: space-between; }
+    .transcript-head button {
+      background: transparent; border: 0; color: var(--muted); cursor: pointer;
+      font: inherit; font-size: 11px; letter-spacing: 0.1em;
+    }
+    .transcript-head button:hover { color: var(--fg); }
+    .transcript-line { display: grid; grid-template-columns: auto 1fr auto; gap: 7px; align-items: start; }
+    .transcript-copy {
+      background: transparent; border: 1px solid var(--line); border-radius: 2px;
+      color: var(--mute); font: inherit; font-family: var(--mono); font-size: 8px;
+      padding: 1px 4px; cursor: pointer; opacity: 0; transition: opacity 0.15s;
+    }
+    .transcript-line:hover .transcript-copy { opacity: 1; }
+    #transcriptLines { flex: 1; }
+    #settingsPanel .settings-scroll { display: flex; flex-direction: column; }
+    .settings-section .field label { flex: 1; }
+    .field-range { display: flex; flex-direction: column; gap: 3px; width: 52%; }
+    .field-range .range-line { display: flex; align-items: center; gap: 8px; }
+    .field-range input[type="range"] { flex: 1; accent-color: var(--cyan); }
+    .range-value { font-family: var(--mono); font-size: 10px; color: var(--cyan); min-width: 32px; text-align: right; }
+    .settings-note {
+      margin: 4px 0; padding: 8px 10px; border-left: 2px solid var(--line);
+      color: var(--muted); font-size: 11px; line-height: 1.5;
+    }
+    .settings-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+    #usageHistory { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+    .usage-row { display: grid; grid-template-columns: 44px 1fr 28px; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; color: var(--mute); }
+    .usage-track { height: 6px; border-radius: 3px; background: rgba(var(--cyan-rgb), 0.10); overflow: hidden; }
+    .usage-track i { display: block; height: 100%; background: var(--cyan); }
+    .usage-row b { color: var(--cyan); text-align: right; }
+    .onboarding-buddies { display: flex; gap: 9px; flex-wrap: wrap; margin: 10px 0; }
+    .onboarding-buddies button {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      width: 78px; padding: 8px 4px; background: rgba(var(--cyan-rgb), 0.05);
+      border: 1px solid var(--line); border-radius: 6px; color: var(--muted);
+    }
+    .onboarding-buddies button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+    .onboarding-buddies svg { width: 42px; height: 42px; }
+    body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+      animation-duration: 0.01ms !important; transition-duration: 0.01ms !important;
+    }
+    body.low-power #toolActivity .tool-icon { animation: none !important; }
+    #splash {
+      position: fixed; inset: 0; z-index: 120; display: grid; place-items: center;
+      background: radial-gradient(50% 40% at 50% 50%, #0d1118, #050607 70%);
+      pointer-events: none; transition: opacity 0.4s ease;
+    }
+    #splash .galaxy { position: relative; width: 1px; height: 1px; }
+    #splash i {
+      position: absolute; left: 0; top: 0; width: 4px; height: 4px; border-radius: 50%;
+      background: var(--brand); box-shadow: 0 0 8px var(--brand);
+      animation: galaxy-in 0.9s cubic-bezier(.2,.8,.2,1) forwards;
+      animation-delay: var(--delay, 0s); opacity: 0;
+    }
+    #splash .mark {
+      position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%;
+      border: 1px solid var(--brand); box-shadow: 0 0 26px rgba(255, 214, 10, 0.4);
+      opacity: 0; animation: galaxy-mark 0.5s ease 0.65s forwards;
+    }
+    #splash.done { opacity: 0; }
+    @keyframes galaxy-in {
+      0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); }
+      70% { opacity: 1; }
+      100% { opacity: 0.65; transform: translate(0, 0) scale(1); }
+    }
+    @keyframes galaxy-mark { to { opacity: 1; transform: scale(1.04); } }
+    #sparkles { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+    .sparkle-burst { position: absolute; width: 1px; height: 1px; }
+    .sparkle-burst i {
+      position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--brand);
+      box-shadow: 0 0 7px var(--brand); animation: sparkle-out 0.9s ease-out forwards;
+    }
+    @keyframes sparkle-out {
+      0% { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(0.2); }
+    }
+    @media (max-width: 720px) {
+      .brand-slash { display: none; }
+      .who, #picker:hover + .who { display: none !important; }
+      #settingsPanel {
+        top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-height: 82vh;
+        border-radius: 14px 14px 0 0; transform: translateY(102%);
+        transition: transform 0.3s ease;
+      }
+      #settingsPanel.show { transform: translateY(0); }
+      .popover { right: auto; left: 50%; transform: translateX(-50%); }
+      #answerZone { padding: 10px; }
+      .quick-chips { gap: 5px; }
+      .quick-chips button { padding: 5px 10px; }
+    }
   </style>
   <script type="importmap">
     {
@@ -683,14 +898,47 @@
   <main id="app" aria-label="Your SAKKATH interface"></main>
   <div id="hud">
     <header class="topbar">
-      <div class="brand">SAKKATH <span>// AI</span></div>
+      <div class="brand">
+        <img class="brand-mark" src="/assets/sakkath-mark.svg" alt="">
+        <span class="brand-word">sakkath</span>
+        <span class="brand-slash">// AI</span>
+        <span id="connDot" class="conn-dot" role="status" title="Offline"></span>
+      </div>
       <div class="controls">
-        <button id="btnArea" class="chip" type="button">AREA</button>
-        <button id="btnStop" class="chip" type="button">STOP</button>
-        <button id="btnReminders" class="chip" type="button">REMINDERS</button>
-        <button id="btnVoice" class="chip none" type="button">MIC OFF</button>
-        <button id="btnCam" class="chip none" type="button">CAM OFF</button>
-        <button id="btnSettings" class="chip" type="button">SETTINGS</button>
+        <button id="btnTranscript" class="chip icon" type="button" title="Transcript" aria-label="Transcript" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        </button>
+        <div class="popover-wrap">
+          <button id="btnMore" class="chip icon" type="button" title="More" aria-label="More options" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+          </button>
+          <div id="moreMenu" class="popover" hidden>
+            <h4>MORE</h4>
+            <button id="btnArea" type="button">Ask about an area</button>
+            <button id="btnReminders" type="button">Reminders <span id="reminderBadge" hidden></span></button>
+            <button id="btnBriefing" type="button">Daily briefing</button>
+          </div>
+        </div>
+        <button id="btnVoice" class="chip icon none" type="button" title="Microphone" aria-label="Microphone" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button id="btnCam" class="chip icon none" type="button" title="Camera" aria-label="Camera" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>
+        </button>
+        <button id="btnSettings" class="chip icon" type="button" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
+        </button>
+        <div class="popover-wrap">
+          <button id="btnAccount" class="account-btn" type="button" title="Account" aria-label="Account" aria-expanded="false">SK</button>
+          <div id="accountMenu" class="popover" hidden>
+            <h4>WORKSPACE</h4>
+            <label>Name<input id="teamName" type="text" maxlength="40" value="Personal"></label>
+            <label>Shared folder (optional)<input id="teamWorkspace" type="text" maxlength="160" placeholder="local path"></label>
+            <p class="popover-hint">Local mode. Team sharing is not configured.</p>
+            <button id="btnAccountSettings" type="button">Open settings</button>
+            <button id="btnSignOutMini" type="button">Sign out</button>
+          </div>
+        </div>
       </div>
     </header>
     <div class="mid">
@@ -698,12 +946,16 @@
         <div class="readout-label">State</div>
         <h1 id="coreState">STANDBY</h1>
         <div id="coreLine">All systems online. Awaiting orders, Sir.</div>
-        <div class="state-chips" id="stateChips">
-          <span class="chip" data-state="IDLE">Idle</span>
-          <span class="chip" data-state="LISTENING">Listen</span>
-          <span class="chip" data-state="THINKING">Think</span>
-          <span class="chip" data-state="SPEAKING">Speak</span>
+        <div class="readout-actions">
+          <div class="state-chips" id="stateChips">
+            <span class="chip" data-state="IDLE">Idle</span>
+            <span class="chip" data-state="LISTENING">Listen</span>
+            <span class="chip" data-state="THINKING">Think</span>
+            <span class="chip" data-state="SPEAKING">Speak</span>
+          </div>
+          <button id="btnStop" class="stop-btn" type="button" title="Stop (Esc)"><i></i><span id="stopLabel">STOP</span></button>
         </div>
+        <div id="connectionBanner" class="conn-banner" role="status" hidden>Offline - retrying connection...</div>
       </section>
     </div>
     <footer class="bottom">
@@ -717,19 +969,37 @@
         </div>
       </div>
       <div class="buddy-stack">
-        <div class="who">
-          <b id="buddyName">Sakkath</b>
-          <i id="buddyKn">ಸಖತ್</i>
-          <span id="buddyRole">The original. Daily briefing</span>
+        <div id="answerZone" role="group" aria-label="Answer actions">
+          <div class="draft-head"><span id="draftKind">DRAFT</span><span id="draftTitle">Ready to send</span></div>
+          <div id="draftText"></div>
+          <textarea id="draftEdit" hidden aria-label="Edit draft"></textarea>
+          <div class="draft-actions">
+            <button id="btnDraftSend" type="button">Send</button>
+            <button id="btnDraftEdit" type="button">Edit</button>
+            <button id="btnDraftSave" type="button" hidden>Save draft</button>
+            <button id="btnDraftCancel" type="button" hidden>Cancel</button>
+            <button id="btnDraftSkip" type="button">Skip</button>
+          </div>
         </div>
-        <p id="caption" aria-live="polite">Ask me anything. I answer straight, no chat.</p>
+        <div class="caption-zone"><p id="caption" aria-live="polite">Ask me anything. I answer straight, no chat.</p></div>
+        <div class="quick-chips" id="quickChips">
+          <button type="button" data-prompt="brief">Brief me</button>
+          <button type="button" data-prompt="triage">Triage</button>
+          <button type="button" data-prompt="draft">Draft</button>
+          <button type="button" data-prompt="plan">Plan</button>
+        </div>
         <div id="meta"></div>
         <form id="chatBar" autocomplete="off">
-          <input id="chatInput" type="text" placeholder="Ask Sakkath: brief me, triage my inbox..." aria-label="Ask">
+          <input id="chatInput" type="text" placeholder="Ask Sakkath anything..." aria-label="Ask">
           <button id="btnMic" type="button" aria-label="Speak your question" aria-pressed="false">MIC</button>
           <button id="btnSend" type="submit">ASK</button>
         </form>
         <nav id="picker" aria-label="Pick character"></nav>
+        <div class="who" id="buddyCard">
+          <b id="buddyName">Sakkath</b>
+          <i id="buddyKn">ಸಖತ್</i>
+          <span id="buddyRole">The original. Daily briefing</span>
+        </div>
       </div>
     </footer>
   </div>
@@ -777,6 +1047,113 @@
           <button id="btnAuthSave" type="submit">SAVE KEY</button>
         </form>
         <div id="authMessage" class="settings-hint" role="status"></div>
+        <label class="field"><span>Base URL</span><input type="text" data-server-setting="llm.base_url" placeholder="same origin"></label>
+        <label class="field"><span>Model</span><input type="text" data-server-setting="llm.model" placeholder="model name"></label>
+      </section>
+
+      <section class="settings-section">
+        <h3>BUDDY AND VOICE</h3>
+        <label class="field"><span>Voice</span>
+          <select data-pref="voice.profile">
+            <option>Calm and clear</option><option>Tiny and bouncy</option>
+            <option>Sassy and sharp</option><option>Slow and smooth</option>
+            <option>Gruff and deep</option>
+          </select></label>
+        <div class="field"><span>Pitch</span>
+          <div class="field-range"><div class="range-line">
+            <input type="range" min="0.5" max="2" step="0.1" data-pref="voice.pitch" value="1">
+            <span class="range-value">1.0x</span></div></div></div>
+        <div class="field"><span>Speed</span>
+          <div class="field-range"><div class="range-line">
+            <input type="range" min="0.5" max="2" step="0.1" data-pref="voice.speed" value="1">
+            <span class="range-value">1.0x</span></div></div></div>
+        <label class="field"><span>Speak answers aloud</span><input type="checkbox" data-pref="voice.speakAnswers" checked></label>
+        <label class="field"><span>Voice engine</span>
+          <select data-pref="voice.engine">
+            <option value="device">Device default</option>
+            <option value="server">Server voice engine</option>
+          </select></label>
+        <label class="field"><span>Wake word</span><input type="text" maxlength="40" data-pref="voice.wakeWord" value="sakkath"></label>
+        <label class="field"><span>Language</span><select id="setLanguage" data-pref="language"></select></label>
+        <label class="field"><span>STT provider</span>
+          <select data-server-setting="voice.stt_provider">
+            <option value="faster_whisper">Faster Whisper</option>
+            <option value="openai_whisper">OpenAI Whisper</option>
+            <option value="openai_compat">OpenAI compatible</option>
+          </select></label>
+        <label class="field"><span>TTS voice</span><input type="text" data-server-setting="voice.tts_voice" placeholder="device default"></label>
+        <label class="field"><span>Desktop companion</span>
+          <select data-server-setting="ui.companion.character">
+            <option value="orb">Orb</option><option value="reticle">Reticle</option><option value="hex">Hex</option>
+          </select></label>
+        <label class="field"><span>Announce reminders</span><input type="checkbox" data-server-setting="reminders.announce" checked></label>
+      </section>
+
+      <section class="settings-section">
+        <h3>CONNECTIONS</h3>
+        <div class="settings-note">Local build. Gmail, Calendar and Tasks integrations are not connected.</div>
+      </section>
+
+      <section class="settings-section">
+        <h3>DAILY BRIEFING</h3>
+        <label class="field"><span>Enabled</span><input type="checkbox" data-pref="briefing.enabled" checked></label>
+        <label class="field"><span>Time</span><input type="time" data-pref="briefing.time" value="08:30"></label>
+        <label class="field"><span>Read it aloud on open</span><input type="checkbox" data-pref="briefing.readAloud" checked></label>
+        <label class="field"><span>Quiet hours</span><input type="text" maxlength="20" data-pref="briefing.quietHours" value="22:00-07:00"></label>
+        <label class="field"><span>Auto-play once a day</span><input type="checkbox" data-pref="briefing.autoplay" checked></label>
+        <h3 style="margin-top:14px">NOTIFICATION DIGEST</h3>
+        <label class="field"><span>Enabled</span><input type="checkbox" data-pref="notifyDigest.enabled"></label>
+        <label class="field"><span>Channel</span>
+          <select data-pref="notifyDigest.channel"><option value="email">Email</option><option value="whatsapp">WhatsApp</option></select></label>
+        <label class="field"><span>Time</span><input type="time" data-pref="notifyDigest.time" value="09:00"></label>
+      </section>
+
+      <section class="settings-section">
+        <h3>PRIVACY AND MEMORY</h3>
+        <label class="field"><span>Remember my preferences</span><input type="checkbox" data-pref="privacy.rememberPreferences" checked></label>
+        <label class="field"><span>Save sensitive details</span><input type="checkbox" data-server-setting="memory.store_sensitive"></label>
+        <label class="field"><span>Retention (days)</span><input type="number" min="1" max="3650" data-server-setting="memory.retention_days" value="365"></label>
+        <div class="settings-buttons">
+          <button id="btnExportData" type="button">EXPORT DATA</button>
+          <button id="btnDeleteData" type="button">DELETE DATA</button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>LOOK AND FEEL</h3>
+        <label class="field"><span>Accent follows the buddy</span><input type="checkbox" data-pref="look.accentFollowsBuddy" checked></label>
+        <label class="field"><span>Reduce motion</span><input type="checkbox" data-pref="look.reduceMotion"></label>
+        <label class="field"><span>Low-power 3D</span><input type="checkbox" data-pref="look.lowPower3D"></label>
+        <label class="field"><span>Sound cues</span><input type="checkbox" data-pref="look.soundCues" checked></label>
+      </section>
+
+      <section class="settings-section">
+        <h3>SHORTCUTS</h3>
+        <label class="field"><span>Talk</span><input type="text" maxlength="16" data-pref="shortcuts.talk" value="Space"></label>
+        <label class="field"><span>Stop</span><input type="text" maxlength="16" data-pref="shortcuts.stop" value="Esc"></label>
+        <label class="field"><span>Focus ask bar</span><input type="text" maxlength="16" data-pref="shortcuts.focus" value="/"></label>
+        <div class="settings-note">Global hotkeys (Ctrl+Alt+Space, Ctrl+Shift+Space, Ctrl+Alt+X) stay active everywhere.</div>
+      </section>
+
+      <section class="settings-section">
+        <h3>WORKSPACE</h3>
+        <label class="field"><span>Team name</span><input type="text" maxlength="40" data-pref="team.name" value="Personal"></label>
+        <label class="field"><span>Shared folder</span><input type="text" maxlength="160" data-pref="team.workspace" placeholder="local path"></label>
+      </section>
+
+      <section class="settings-section">
+        <h3>USAGE HISTORY</h3>
+        <div id="usageHistory"></div>
+      </section>
+
+      <section class="settings-section">
+        <h3>ABOUT</h3>
+        <label class="field"><span>Backend link</span><input type="text" data-pref="about.backendUrl" placeholder="same origin"></label>
+        <div class="settings-buttons">
+          <button id="btnSendFeedback" type="button">SEND FEEDBACK</button>
+          <button id="btnSignOut" type="button">SIGN OUT</button>
+        </div>
+        <div class="settings-hint">Version 0.1</div>
       </section>
     </div>
   </aside>
@@ -791,8 +1168,15 @@
         <span data-onboarding-dot></span>
         <span data-onboarding-dot></span>
         <span data-onboarding-dot></span>
+        <span data-onboarding-dot></span>
       </div>
       <div class="onboarding-body">
+        <section class="onboarding-step" data-onboarding-step>
+          <h2>PICK YOUR BUDDY</h2>
+          <p>Choose who greets you. Tapping a buddy also swaps its voice.</p>
+          <div id="obBuddies" class="onboarding-buddies"></div>
+          <div id="obBuddyStatus" class="settings-hint" role="status"></div>
+        </section>
         <section class="onboarding-step" data-onboarding-step>
           <h2>CONNECT A MODEL</h2>
           <p>Use a local OpenAI-compatible server (Ollama, LM Studio) or a cloud provider key.</p>
@@ -842,12 +1226,13 @@
           <h2>READY</h2>
           <p>SAKKATH is configured. These shortcuts work anywhere:</p>
           <ul class="onboarding-shortcuts">
-            <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd><span>push to talk</span></li>
+            <li><kbd>Space</kbd><span>push to talk (when the ask bar is not focused)</span></li>
+            <li><kbd>Esc</kbd><span>stop the answer and the voice</span></li>
+            <li><kbd>/</kbd><span>focus the ask bar</span></li>
+            <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd><span>global push to talk</span></li>
             <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd><span>quick ask at the cursor</span></li>
-            <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd><span>ask about a screen area</span></li>
-            <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd><span>stop speaking or acting</span></li>
           </ul>
-          <p class="settings-hint">Open SETTINGS any time for providers, models, voice and memory.</p>
+          <p class="settings-hint">Open SETTINGS any time for voice, briefing, memory and appearance.</p>
         </section>
       </div>
       <div class="onboarding-actions">
@@ -856,10 +1241,16 @@
       </div>
     </div>
   </div>
-  <section id="transcript" aria-label="Live transcript" aria-live="polite">
-    <div class="transcript-head">TRANSCRIPT</div>
+  <section id="transcript" aria-label="Live transcript" aria-live="polite" aria-hidden="true">
+    <div class="transcript-head">
+      <span id="transcriptHeading">TRANSCRIPT</span>
+      <span><button id="btnTranscriptCopy" type="button" title="Copy all">COPY ALL</button>
+      <button id="btnTranscriptClose" type="button" title="Close" aria-label="Close transcript">&times;</button></span>
+    </div>
     <div id="transcriptLines"></div>
   </section>
+  <div id="splash" aria-hidden="true"><div class="galaxy"><div class="mark"></div></div></div>
+  <div id="sparkles" aria-hidden="true"></div>
   <div id="toasts" aria-live="polite"></div>
   <noscript>SAKKATH requires JavaScript and WebGL.</noscript>
   <script type="module" src="/src/main.js"></script>

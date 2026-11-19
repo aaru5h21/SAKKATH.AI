@@ -35,6 +35,7 @@ a{color:inherit}
 nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:22px;position:relative;z-index:3}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:-1px}
 .brand svg{width:40px;height:40px;flex:none}
+.brand-logo{width:120px;height:auto;max-width:100%;flex:none;display:block}
 .navr{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .navlink{font-weight:600;font-size:15px;text-decoration:none}.navlink:hover{text-decoration:underline}
 .pill{display:inline-block;background:var(--ink);color:var(--yellow);text-decoration:none;font-weight:600;font-size:15px;padding:10px 18px;border-radius:999px;white-space:nowrap;transition:transform .2s,border-color .2s;border:2px solid var(--ink)}
@@ -93,7 +94,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,5vw,58px);lin
 /* preview chat */
 .chat{background:var(--ink);color:var(--yellow);border-radius:30px;padding:22px;box-shadow:10px 10px 0 rgba(17,17,17,.9);transform:rotate(1.2deg);min-width:0}
 .chat-top{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid #3a3510;font-family:var(--display);font-weight:700;font-size:17px}
-.chat-top svg{width:28px;height:28px}
+.chat-top svg{width:28px;height:28px}.chat-top .brand-logo{width:64px}
 .chat-top small{margin-left:auto;font-family:var(--body);font-weight:500;font-size:12px;opacity:.65}
 .msgs{display:flex;flex-direction:column;gap:12px;padding-top:18px}
 .b{max-width:88%;padding:12px 16px;border-radius:20px;font-size:15.5px;line-height:1.45}
@@ -150,7 +151,7 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
   <div class="wrap">
     <nav aria-label="Main">
       <a class="brand" href="#top" aria-label="SAKKATH home">
-        <svg viewBox="0 0 200 200" role="img" aria-label="SAKKATH mark" data-mark="ink" data-simple="1"></svg>
+        <img class="brand-logo" src="assets/sakkath-youtube-banner.png" alt="SAKKATH" width="120" height="68">
         sakkath
       </a>
       <span class="navr">
@@ -214,7 +215,7 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
       </div>
       <div>
         <div class="chat" role="img" aria-label="Sample interaction with SAKKATH">
-          <div class="chat-top"><svg viewBox="0 0 200 200" data-mark="yellow" data-simple="1"></svg>SAKKATH<small>concept preview</small></div>
+          <div class="chat-top"><img class="brand-logo" src="assets/sakkath-youtube-banner.png" alt="SAKKATH" width="64" height="36">SAKKATH<small>concept preview</small></div>
           <div class="msgs">
             <div class="b me">open my workspace and remind me in 20 minutes to review logs</div>
             <div class="b ai">Opening workspace. Reminder set for 20 minutes from now â€” Iâ€™ll announce it in the HUD and by voice. Anything else, Sir?</div>
@@ -330,6 +331,18 @@ http://127.0.0.1:8765/</code></pre>
       </tbody>
     </table>
     </div>
+
+    <h3 style="font-family:var(--display);margin:34px 0 12px;font-size:28px">Billing &amp; credits</h3>
+    <p class="sub" style="margin-bottom:22px">Your plan, credits, payment method and invoices in one place. Credits reset on each renewal date.</p>
+    <div class="cols">
+      <div class="card"><span class="tag">Current plan</span><h3>Solo</h3><p>212 of 300 credits left. Example numbers for the design; real usage comes from the backend.</p></div>
+      <div class="card"><span class="tag">Credit usage</span><h3>Last 14 days</h3><p>14 days ago — Today. A usage chart will appear here once billing is connected.</p></div>
+      <div class="card"><span class="tag">Payment methods</span><h3>UPI · Card · Netbanking</h3><p>Payments open in Razorpay's secure window. Sakkath never sees your card number or UPI PIN.</p></div>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h3>Billing details &amp; invoices</h3>
+      <p>Name on invoice, billing email, GSTIN (optional), state and address. Tax is shown on the invoice when it applies. Questions about a charge? <a href="mailto:sakkath.ai7@gmail.com">sakkath.ai7@gmail.com</a></p>
+    </div>
   </div>
 </div>
 <div class="band" id="security">
@@ -343,7 +356,7 @@ http://127.0.0.1:8765/</code></pre>
     </div>
 
     <footer>
-      <span class="brand" style="font-size:20px"><svg viewBox="0 0 200 200" role="img" aria-label="SAKKATH mark" data-mark="ink" data-simple="1" style="width:30px;height:30px"></svg>sakkath</span>
+      <span class="brand" style="font-size:20px"><img class="brand-logo" src="assets/sakkath-youtube-banner.png" alt="SAKKATH" width="84" height="48" style="width:84px">sakkath</span>
       <div class="links">
         <a href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/aaru5h21/SAKKATH.AI/blob/main/README.md" target="_blank" rel="noopener">README</a>

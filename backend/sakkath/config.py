@@ -252,6 +252,26 @@ class TrayConfig(BaseModel):
     enabled: bool = False
 
 
+class BriefingConfig(BaseModel):
+    enabled: bool = True
+    time: str = "08:30"
+    read_aloud: bool = True
+    quiet_hours: str = "22:00-07:00"
+    autoplay: bool = True
+    last_played: str = ""
+
+
+class DigestConfig(BaseModel):
+    enabled: bool = False
+    channel: Literal["email", "whatsapp"] = "email"
+    time: str = "09:00"
+
+
+class TeamConfig(BaseModel):
+    name: str = "Personal"
+    workspace: str = ""
+
+
 class UIConfig(BaseModel):
     # How often audio.frame events are sent while audio is playing.
     audio_frame_hz: float = 30.0
@@ -266,6 +286,13 @@ class UIConfig(BaseModel):
     area_selection_mode: Literal["rectangle", "freehand"] = "rectangle"
     launch_at_login: bool = False
     auto_update: bool = False
+    language: str = "en-IN"
+    low_power: bool = False
+    reduce_motion: bool = False
+    sound_cues: bool = True
+    briefing: BriefingConfig = Field(default_factory=BriefingConfig)
+    notify_digest: DigestConfig = Field(default_factory=DigestConfig)
+    team: TeamConfig = Field(default_factory=TeamConfig)
 
 
 class LoggingConfig(BaseModel):
