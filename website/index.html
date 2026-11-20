@@ -41,6 +41,8 @@ nav{display:flex;align-items:center;justify-content:space-between;gap:16px;paddi
 .pill{display:inline-block;background:var(--ink);color:var(--yellow);text-decoration:none;font-weight:600;font-size:15px;padding:10px 18px;border-radius:999px;white-space:nowrap;transition:transform .2s,border-color .2s;border:2px solid var(--ink)}
 .pill:hover{transform:translateY(-2px)}
 .pill.ghost{background:transparent;color:var(--ink)}
+.btn-upgrade{display:inline-block;background:var(--yellow);color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;padding:12px 22px;border-radius:999px;border:2px solid var(--yellow);transition:transform .2s,background .2s,color .2s}
+.btn-upgrade:hover{transform:translateY(-2px);background:transparent;color:var(--yellow)}
 
 /* hero */
 .hero{position:relative;min-height:560px;display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:center;padding-block:30px 90px}
@@ -303,6 +305,7 @@ http://127.0.0.1:8765/</code></pre>
   <div class="wrap pad">
     <h2>Pricing</h2>
     <p class="sub">Plans and usage credits for SAKKATH.</p>
+    <p style="margin:-18px 0 26px"><a class="btn-upgrade" href="billing.html">Upgrade your plan &rarr;</a></p>
     <div class="tscroll">
     <table class="ptable">
       <thead><tr><th>Plan</th><th>India price</th><th>International price</th><th>Included usage</th><th>Best for</th></tr></thead>
