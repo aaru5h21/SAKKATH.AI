@@ -726,6 +726,13 @@
       cursor: pointer; font: inherit; font-size: 11px; text-align: left;
     }
     .popover button:hover { border-color: var(--cyan); }
+    .popover .upgrade-link {
+      display: block; width: 100%; margin-top: 6px; padding: 7px;
+      border: 1px solid var(--brand); border-radius: 3px; background: var(--brand);
+      color: #100c00; font: inherit; font-size: 11px; font-weight: 700;
+      text-align: center; text-decoration: none;
+    }
+    .popover .upgrade-link:hover { background: transparent; color: var(--brand); }
     .popover .popover-hint { color: var(--mute); font-size: 10px; line-height: 1.4; margin: 8px 0 0; }
     .readout-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
     .stop-btn {
@@ -935,6 +942,7 @@
             <label>Name<input id="teamName" type="text" maxlength="40" value="Personal"></label>
             <label>Shared folder (optional)<input id="teamWorkspace" type="text" maxlength="160" placeholder="local path"></label>
             <p class="popover-hint">Local mode. Team sharing is not configured.</p>
+            <a id="btnUpgrade" class="upgrade-link" href="/billing.html">Upgrade your plan &rarr;</a>
             <button id="btnAccountSettings" type="button">Open settings</button>
             <button id="btnSignOutMini" type="button">Sign out</button>
           </div>

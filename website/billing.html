@@ -12,103 +12,45 @@
     :root{--bg:#0c0b09;--panel:#16140f;--line:#2c281a;--fg:#fff4d6;--mute:#b9ad8a;--brand:#FFD60A;--accent:#5ED3F3}
     *{box-sizing:border-box} body{margin:0;font-family:'Hanken Grotesk',system-ui,sans-serif;background:radial-gradient(70% 55% at 50% 0%,rgba(94,211,243,.12),transparent 70%),var(--bg);color:var(--fg);line-height:1.5}
     a{color:var(--accent)} .wrap{max-width:980px;margin:0 auto;padding:20px 18px 48px}
-    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
-    .brand{font-family:'JetBrains Mono',monospace;font-weight:700;letter-spacing:.14em;color:var(--brand);text-decoration:none}
-    .back{font-size:13px;color:var(--mute);text-decoration:none;border:1px solid var(--line);padding:7px 12px;border-radius:999px}
     h1{font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(30px,5vw,44px);margin:8px 0 6px}
-    h2{font-family:'Bricolage Grotesque',sans-serif;font-size:22px;margin:0 0 10px}
+    h2{font-family:'Bricolage Grotesque',sans-serif;font-size:22px;margin:24px 0 10px}
     .lead{color:var(--mute);margin:0 0 22px;max-width:60ch}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-    .card{background:rgba(22,20,15,.85);border:1px solid var(--line);border-radius:14px;padding:16px}
-    .label{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
-    .big{font-family:'Bricolage Grotesque',sans-serif;font-size:34px;font-weight:800;margin:4px 0}
     .muted{color:var(--mute);font-size:14px}
-    .bar{height:10px;background:#2c281a;border-radius:999px;overflow:hidden;margin:10px 0 6px}
-    .bar span{display:block;height:100%;width:70.7%;background:linear-gradient(90deg,var(--accent),var(--brand))}
-    section{margin-top:18px}
-    .plans .card h3{margin:0 0 4px;font-size:18px}
-    .pill{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;padding:4px 8px;border:1px solid var(--line);border-radius:999px;color:var(--mute);margin-bottom:8px}
-    ul{margin:8px 0 0 18px;padding:0;color:var(--mute)} li{margin:4px 0}
-    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-    input,select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0f0e0b;color:var(--fg);font:inherit}
-    .full{grid-column:1/-1}
-    table{width:100%;border-collapse:collapse;font-size:14px}
-    th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
-    th{color:var(--mute);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
-    .note{margin-top:14px;color:var(--mute);font-size:13px}
-    @media (max-width:640px){.row{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="top">
-      <a class="brand" href="index.html">sakkath</a>
-      <a class="back" href="index.html#pricing">Back to pricing</a>
-    </div>
-    <p class="muted">Demo: view the page as a billing preview. Wire to backend billing when available.</p>
+    <p><a href="#">sakkath</a> <a href="#">Back to app</a></p>
+
+    <p class="muted">Demo: view the page as</p>
+
     <h1>Billing</h1>
     <p class="lead">Your plan, credits, payment method and invoices in one place.</p>
 
-    <section class="grid">
-      <div class="card">
-        <div class="label">Current plan</div>
-        <div class="big">Solo</div>
-        <div class="muted">Renews monthly · credits reset on each renewal date</div>
-      </div>
-      <div class="card">
-        <div class="label">Credits left</div>
-        <div class="big">212 <span style="font-size:18px;color:var(--mute)">/ 300</span></div>
-        <div class="bar" aria-label="Credit usage"><span></span></div>
-        <div class="muted">70.7% remaining this month</div>
-      </div>
-    </section>
+    <p>Current plan</p>
+    <p>Solo</p>
+    <p>212of 300 left</p>
 
-    <section class="card">
-      <h2>Credit usage</h2>
-      <div class="label">Last 14 days</div>
-      <p class="muted" style="margin:8px 0 0">14 days ago — Today. Example numbers for the design. Your real usage comes from the backend.</p>
-    </section>
+    <h2>Credit usage</h2>
+    <p>Last 14 days</p>
+    <p>14 days agoToday</p>
+    <p>Example numbers for the design. Your real usage comes from the backend.</p>
 
-    <section>
-      <h2>Plans</h2>
-      <div class="grid plans">
-        <div class="card"><span class="pill">FREE</span><h3>Starter</h3><div class="muted">Basic chat and local tools</div><ul><li>Limited credits</li><li>Core HUD</li></ul></div>
-        <div class="card" style="border-color:rgba(94,211,243,.5)"><span class="pill" style="color:var(--accent);border-color:rgba(94,211,243,.5)">CURRENT</span><h3>Solo</h3><div class="muted">300 credits / month</div><ul><li>Voice + vision</li><li>Reminders & tools</li></ul></div>
-        <div class="card"><span class="pill">TEAM</span><h3>Workspace</h3><div class="muted">Shared credits & controls</div><ul><li>Team switcher (later)</li><li>Priority support</li></ul></div>
-      </div>
-    </section>
+    <h2>Plans</h2>
+    <p>Credits reset on each renewal date.</p>
 
-    <section class="card">
-      <h2>Payment method</h2>
-      <div class="grid">
-        <div><strong>UPI</strong><div class="muted">Pay with any UPI app. Best for monthly plans in India.</div></div>
-        <div><strong>Card</strong><div class="muted">Credit or debit card, including international cards.</div></div>
-        <div><strong>Netbanking</strong><div class="muted">Pay from your bank account.</div></div>
-      </div>
-      <p class="note">Payments open in Razorpay's secure window. Sakkath never sees your card number or UPI PIN.</p>
-    </section>
+    <h2>Payment method</h2>
+    <p><strong>UPI</strong>Pay with any UPI app. Best for monthly plans in India. <strong>Card</strong>Credit or debit card, including international cards. <strong>Netbanking</strong>Pay from your bank account.</p>
+    <p>Payments open in Razorpay's secure window. Sakkath never sees your card number or UPI PIN.</p>
 
-    <section class="card">
-      <h2>Billing details</h2>
-      <div class="row">
-        <label>Name on invoice<input type="text" placeholder="Your name"></label>
-        <label>Billing email<input type="text" placeholder="you@example.com"></label>
-        <label>GSTIN (optional)<input type="text" placeholder="GSTIN"></label>
-        <label>State<input type="text" placeholder="State"></label>
-        <label class="full">Address<input type="text" placeholder="Address"></label>
-      </div>
-    </section>
+    <h2>Billing details</h2>
+    <p>Name on invoice Billing email</p>
+    <p>GSTIN (optional) State</p>
+    <p>Address</p>
 
-    <section class="card">
-      <h2>Invoices</h2>
-      <table aria-label="Invoices">
-        <thead><tr><th>Date</th><th>Invoice</th><th>Amount</th><th>Status</th></tr></thead>
-        <tbody>
-          <tr><td>—</td><td>No invoices yet</td><td>—</td><td class="muted">Tax is shown on the invoice when it applies.</td></tr>
-        </tbody>
-      </table>
-      <p class="note">Questions about a charge? Write to <a href="mailto:sakkath.ai7@gmail.com">sakkath.ai7@gmail.com</a></p>
-    </section>
+    <h2>Invoices</h2>
+    <p>Tax is shown on the invoice when it applies.</p>
+    <p>Questions about a charge? Write to sakkath.ai7@gmail.com</p>
   </div>
 </body>
 </html>
