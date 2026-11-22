@@ -186,10 +186,14 @@ class Orchestrator:
 
         if reply and not self._stopped_turn:
             await self._speak(reply, cid)
+            if self.voice is None:
+                await self._set_state(AssistantState.IDLE)
         elif self.voice is not None and (self._stopped_turn or not reply):
             self.voice.player.cancel()
             if self._stopped_turn or self.state != AssistantState.IDLE:
                 await self._set_state(AssistantState.IDLE)
+        elif self.state != AssistantState.IDLE:
+            await self._set_state(AssistantState.IDLE)
         log.info("request finished", extra={"correlation_id": cid,
                                             "duration_s": round(time.monotonic() - started, 3)})
         return reply

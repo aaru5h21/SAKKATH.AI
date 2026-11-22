@@ -1,6 +1,6 @@
 /**
  * Onboarding.js — four-step first run: pick a buddy, connect a model,
- * choose voice/companion defaults, then a shortcut summary.
+ * choose voice defaults, then a shortcut summary.
  */
 import { CHARACTERS, characterById } from '../core/buddies.js';
 import { preferences } from '../core/preferences.js';
@@ -57,17 +57,7 @@ export class Onboarding {
     this._saveBuddy();
   }
 
-  async _saveBuddy() {
-    const id = preferences.get('onboarding.buddyId', 'sakkath');
-    try {
-      await this.ws.request('settings.update', {
-        changes: { 'ui.companion.character': id === 'sakkath' ? 'orb'
-          : id === 'haavu' ? 'reticle' : 'hex' },
-      }, 20000);
-    } catch (_err) {
-      /* local buddy selection still applies if the backend is offline */
-    }
-  }
+  async _saveBuddy() {}
 
   maybeShow() {
     let done = false;
@@ -116,8 +106,6 @@ export class Onboarding {
     if ($('obBaseUrl') && llm.base_url) $('obBaseUrl').value = llm.base_url;
     this._ensureOption('obModel', llm.model);
     if ($('obVoice')) $('obVoice').checked = Boolean(settings.voice?.enabled);
-    if ($('obCompanion')) $('obCompanion').checked = Boolean(settings.ui?.companion?.enabled);
-    if ($('obCharacter')) $('obCharacter').value = settings.ui?.companion?.character || 'orb';
   }
 
   _ensureOption(id, value) {
@@ -228,8 +216,6 @@ export class Onboarding {
   async _saveVoice() {
     const changes = {};
     if ($('obVoice')) changes['voice.enabled'] = $('obVoice').checked;
-    if ($('obCompanion')) changes['ui.companion.enabled'] = $('obCompanion').checked;
-    if ($('obCharacter')) changes['ui.companion.character'] = $('obCharacter').value;
     if (!Object.keys(changes).length) return true;
     try {
       await this.ws.request('settings.update', { changes }, 20000);

@@ -115,6 +115,7 @@ async def test_stt_runs_in_background(settings, bus):
 async def test_bare_wake_word_arms_follow_up_window(settings, bus):
     settings.voice.require_wake_word = True
     pipeline = VoicePipeline(settings, bus)
+    pipeline._running = True
     pipeline.stt = _FakeSTT("Sakkath")
     pipeline._utterance = [np.zeros(1600, dtype=np.float32)]
 

@@ -13,6 +13,7 @@ publishes ``camera.state`` with a reason and stays stopped.
 from __future__ import annotations
 
 import asyncio
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -108,6 +109,13 @@ class GestureController:
                 self.unavailable_reason = exc.message
                 await self._publish_state("error", reason=exc.message)
                 log.warning("gesture tracking unavailable", extra={"reason": exc.message})
+                await asyncio.to_thread(self._release_all)
+                return
+            except Exception as exc:  # noqa: BLE001
+                self.unavailable_reason = f"{type(exc).__name__}: {exc}"
+                await self._publish_state("error", reason=self.unavailable_reason)
+                log.warning("gesture tracking failed to start",
+                            extra={"reason": self.unavailable_reason})
                 await asyncio.to_thread(self._release_all)
                 return
 

@@ -173,7 +173,7 @@ async def test_confirmation_denied_and_timeout(bus, settings):
     ex.close()
 
 
-async def test_explicit_confirmation_flag_overrides_risk(bus, settings):
+async def test_confirmation_safety_floor_overrides_spec_flag(bus, settings):
     settings.tools.confirmation_timeout_s = 0.05
     reg = ToolRegistry()
     reg.register(_spec("explicit_no", handler=_ok,
@@ -182,15 +182,22 @@ async def test_explicit_confirmation_flag_overrides_risk(bus, settings):
                        permission=PermissionLevel.SYSTEM, risk=60, confirm=None))
     reg.register(_spec("derived_no", handler=_ok,
                        permission=PermissionLevel.SYSTEM, risk=10, confirm=None))
+    reg.register(_spec("explicit_yes", handler=_ok,
+                       permission=PermissionLevel.SYSTEM, risk=10, confirm=True))
     ex = ToolExecutor(reg, bus, settings)
 
-    # Explicit False wins even above the risk threshold.
-    assert (await ex.execute("explicit_no", {}, initiated_by=ACTOR_USER)).ok
+    # High-risk SYSTEM tools always prompt, even with an explicit False flag.
+    explicit_no = await ex.execute("explicit_no", {}, initiated_by=ACTOR_USER)
+    assert not explicit_no.ok and "not confirmed" in explicit_no.error
 
     # None derives from permission/risk: high risk prompts, low risk does not.
     derived = await ex.execute("derived_yes", {}, initiated_by=ACTOR_USER)
     assert not derived.ok and "not confirmed" in derived.error
     assert (await ex.execute("derived_no", {}, initiated_by=ACTOR_USER)).ok
+
+    # An explicit True still forces confirmation below the threshold.
+    explicit_yes = await ex.execute("explicit_yes", {}, initiated_by=ACTOR_USER)
+    assert not explicit_yes.ok and "not confirmed" in explicit_yes.error
     ex.close()
 
 

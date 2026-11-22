@@ -167,7 +167,8 @@ async def _winrt(image, language: str, timeout_s: float) -> OcrResult:
         if proc.returncode != 0:
             detail = stderr.decode("utf-8", errors="replace").strip()
             raise OcrUnavailable(detail[-500:] or "WinRT OCR failed")
-        payload = json.loads(stdout.decode("utf-8", errors="replace") or "{}")
+        payload = json.loads(stdout.decode("utf-8", errors="replace") or "{}",
+                             strict=False)
     finally:
         try:
             os.unlink(path)

@@ -53,7 +53,7 @@ without touching the rest. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full
   indicator (input, screen, files, shell, search, memory, reminders, launch,
   visuals) with running/done/failed states.
 - **Guided first run** - a three-step onboarding wizard helps store a provider key,
-  discover local/remote models, pick a model and choose voice/companion defaults.
+  discover local/remote models, pick a model and choose voice defaults.
 - **Model discovery** - Settings can query any OpenAI-compatible `/models`
   endpoint (Ollama, LM Studio, vLLM, OpenAI) and populate a model picker.
 - **Graceful degradation** �?" optional capabilities (voice, vision, search, neural TTS)
@@ -167,7 +167,7 @@ npm test          # node --test
   skipped. Clear the `sakkath.onboarded.v1` localStorage key to see it again.
 - **Global hotkeys** — `Ctrl+Alt+Space` push-to-talk, `Ctrl+Shift+Space` quick ask
   at the cursor, `Ctrl+Alt+A` ask about a screen area, `Ctrl+Alt+X` stop,
-  `Ctrl+Alt+S` show/hide the interface, `Ctrl+Alt+C` toggle the companion.
+  `Ctrl+Alt+S` show/hide the interface.
   Bindings are editable in `ui.hotkeys` and require a restart.
 
 ## Configuration

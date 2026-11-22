@@ -231,13 +231,6 @@ class VisionConfig(BaseModel):
     ocr_timeout_s: float = 20.0
 
 
-class CompanionConfig(BaseModel):
-    enabled: bool = False
-    character: Literal["orb", "reticle", "hex"] = "orb"
-    size: Literal["small", "medium", "large"] = "medium"
-    offset_px: int = 28
-
-
 class HotkeyConfig(BaseModel):
     enabled: bool = True
     push_to_talk: str = "ctrl+alt+space"
@@ -245,7 +238,6 @@ class HotkeyConfig(BaseModel):
     quick_ask: str = "ctrl+shift+space"
     toggle_interface: str = "ctrl+alt+s"
     stop: str = "ctrl+alt+x"
-    toggle_companion: str = "ctrl+alt+c"
 
 
 class TrayConfig(BaseModel):
@@ -278,7 +270,6 @@ class UIConfig(BaseModel):
     hand_cursor_hz: float = 30.0
     mirror_to_client_logging: bool = True
     log_mirror_level: str = "WARNING"
-    companion: CompanionConfig = Field(default_factory=CompanionConfig)
     hotkeys: HotkeyConfig = Field(default_factory=HotkeyConfig)
     tray: TrayConfig = Field(default_factory=TrayConfig)
     # Keep SAKKATH's own windows out of screenshots/screen shares (Win10 2004+).

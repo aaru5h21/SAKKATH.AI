@@ -141,11 +141,6 @@ ui:
   area_selection_mode: rectangle  # rectangle | freehand
   launch_at_login: false
   auto_update: false
-  companion:
-    enabled: false
-    character: orb            # orb | reticle | hex
-    size: medium              # small | medium | large
-    offset_px: 28
   hotkeys:
     enabled: true
     push_to_talk: ctrl+alt+space
@@ -153,7 +148,6 @@ ui:
     quick_ask: ctrl+shift+space
     toggle_interface: ctrl+alt+s
     stop: ctrl+alt+x
-    toggle_companion: ctrl+alt+c
   tray:
     enabled: false            # needs pystray + Pillow
 

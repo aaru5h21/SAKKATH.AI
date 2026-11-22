@@ -38,9 +38,9 @@ def test_runtime_settings_are_not_loaded_without_a_path(tmp_path):
 
 def test_save_runtime_settings_writes_json_overlay(tmp_path):
     path = tmp_path / "runtime.json"
-    save_runtime_settings({"ui": {"companion": {"enabled": True}}}, path)
+    save_runtime_settings({"ui": {"exclude_from_capture": True}}, path)
     saved = json.loads(path.read_text(encoding="utf-8"))
-    assert saved == {"ui": {"companion": {"enabled": True}}}
+    assert saved == {"ui": {"exclude_from_capture": True}}
     assert path.read_text(encoding="utf-8").endswith("\n")
 
 
@@ -50,9 +50,6 @@ class _Overlay:
 
     def __init__(self):
         self.configured = []
-
-    def configure_companion(self, **kwargs):
-        self.configured.append(kwargs)
 
 
 class _Capture:
@@ -73,9 +70,6 @@ def _bare_app(monkeypatch, tmp_path):
     app.settings = Settings()
     app.overlay = _Overlay()
     app.capture = _Capture()
-    app._companion = {
-        "enabled": False, "character": "orb", "size": "medium", "offset_px": 28,
-    }
     return app
 
 
@@ -93,24 +87,17 @@ def test_apply_settings_persists_and_applies_side_effects(monkeypatch, tmp_path)
     app = _bare_app(monkeypatch, tmp_path)
 
     result = app.apply_settings({
-        "ui.companion.enabled": True,
-        "ui.companion.size": "large",
         "ui.exclude_from_capture": False,
         "security.auto_confirm_below_risk": 55,
     })
 
     assert result["ok"] is True
     assert result["restart_required"] == []
-    assert app.settings.ui.companion.enabled is True
-    assert app.settings.ui.companion.size == "large"
     assert app.settings.security.auto_confirm_below_risk == 55
     assert app.settings.ui.exclude_from_capture is False
     assert app.capture.calls == [False]
-    assert app._companion["size"] == "large"
-    assert app.overlay.configured[-1]["size"] == "large"
 
     saved = json.loads((tmp_path / "runtime.json").read_text(encoding="utf-8"))
-    assert saved["ui"]["companion"]["enabled"] is True
     assert saved["security"]["auto_confirm_below_risk"] == 55
 
 

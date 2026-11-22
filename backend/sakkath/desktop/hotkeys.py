@@ -91,7 +91,6 @@ class GlobalHotkeys:
             "quick_ask": cfg.quick_ask,
             "toggle_interface": cfg.toggle_interface,
             "stop": cfg.stop,
-            "toggle_companion": cfg.toggle_companion,
         }
         if sys.platform == "win32":
             self._start_windows()
@@ -213,10 +212,6 @@ class GlobalHotkeys:
                                   source="hotkeys")
         elif action == "stop":
             self.bus.publish_soon(Topics.ASSISTANT_STOP, {"source": "hotkey"},
-                                  source="hotkeys")
-        elif action == "toggle_companion":
-            self.bus.publish_soon(Topics.UI_COMPANION,
-                                  {"action": "toggle", "source": "hotkey"},
                                   source="hotkeys")
 
     def stop(self) -> None:

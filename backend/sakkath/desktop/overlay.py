@@ -1,4 +1,4 @@
-"""Cross-platform desktop overlay: companion, area selection and annotations.
+"""Cross-platform desktop overlay: area selection and annotations.
 
 A single Tk thread owns every window so no Tk object is touched from the event
 loop. Commands arrive through a queue and results are returned with futures.
@@ -7,7 +7,6 @@ loop. Commands arrive through a queue and results are returned with futures.
 from __future__ import annotations
 
 import ctypes
-import math
 import queue
 import re
 import sys
@@ -27,8 +26,6 @@ _ACCENT = "#4de3ff"
 _ACCENT_SOFT = "#1b6f82"
 _TEXT = "#eafcff"
 _COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-_CHARACTERS = {"orb", "reticle", "hex"}
-_SIZES = {"small": 64, "medium": 92, "large": 132}
 _GWL_EXSTYLE = -20
 _WS_EX_TRANSPARENT = 0x00000020
 _WS_EX_TOOLWINDOW = 0x00000080
@@ -80,14 +77,6 @@ class DesktopOverlay:
         self._annotations: Any = None
         self._annotation_canvas: Any = None
         self._annotation_clear: Any = None
-        self._companion: Any = None
-        self._companion_canvas: Any = None
-        self._companion_enabled = False
-        self._companion_character = "orb"
-        self._companion_size = 92
-        self._companion_offset = 28
-        self._companion_tick_scheduled = False
-        self._phase = 0.0
         self._origin = (0, 0, 0, 0)
 
     # ------------------------------------------------------------------ life
@@ -156,8 +145,6 @@ class DesktopOverlay:
                     self._begin_select(payload, future)
                 elif action == "prompt":
                     self._begin_prompt(payload, future)
-                elif action == "companion":
-                    future.set_result(self._configure_companion(payload))
                 elif action == "annotate":
                     future.set_result(self._show_annotations(payload))
                 elif action == "clear":
@@ -180,7 +167,7 @@ class DesktopOverlay:
     def _close_all(self) -> None:
         if self._prompt_future is not None:
             self._finish_prompt(None)
-        for attr in ("_selector", "_annotations", "_companion"):
+        for attr in ("_selector", "_annotations"):
             window = getattr(self, attr, None)
             if window is not None:
                 try:
@@ -188,153 +175,6 @@ class DesktopOverlay:
                 except Exception:
                     pass
                 setattr(self, attr, None)
-
-    # --------------------------------------------------------------- companion
-    def configure_companion(self, *, enabled: bool = False, character: str = "orb",
-                            size: str = "medium", offset_px: int = 28) -> bool:
-        return bool(self._post("companion", {
-            "enabled": bool(enabled), "character": str(character),
-            "size": str(size), "offset_px": int(offset_px),
-        }).result(timeout=3.0))
-
-    def _configure_companion(self, payload: dict[str, Any]) -> bool:
-        self._companion_enabled = bool(payload.get("enabled"))
-        character = str(payload.get("character", "orb")).lower()
-        self._companion_character = character if character in _CHARACTERS else "orb"
-        size = str(payload.get("size", "medium")).lower()
-        self._companion_size = _SIZES.get(size, _SIZES["medium"])
-        self._companion_offset = max(0, min(int(payload.get("offset_px", 28)), 160))
-        if self._companion_enabled:
-            if self._companion is None:
-                self._create_companion()
-            if not self._companion_tick_scheduled:
-                self._companion_tick_scheduled = True
-                self._tick_companion()
-        elif self._companion is not None:
-            try:
-                self._companion.destroy()
-            except Exception:
-                pass
-            self._companion = None
-            self._companion_canvas = None
-            self._companion_tick_scheduled = False
-        return True
-
-    def _create_companion(self) -> None:
-        import tkinter as tk
-        if self._root is None:
-            return
-        diameter = self._companion_size
-        pad = 32
-        window = tk.Toplevel(self._root)
-        window.overrideredirect(True)
-        window.attributes("-topmost", True)
-        window.configure(bg=_TRANSPARENT)
-        if sys.platform == "win32":
-            window.attributes("-transparentcolor", _TRANSPARENT)
-        window.geometry(f"{diameter + pad}x{diameter + pad}+0+0")
-        canvas = tk.Canvas(window, bg=_TRANSPARENT, highlightthickness=0,
-                           bd=0, width=diameter + pad, height=diameter + pad)
-        canvas.pack(fill="both", expand=True)
-        window.update_idletasks()
-        _click_through(window)
-        self._companion = window
-        self._companion_canvas = canvas
-
-    def _tick_companion(self) -> None:
-        if not self._companion_enabled or self._companion is None:
-            self._companion_tick_scheduled = False
-            return
-        try:
-            px, py = desktop.position()
-        except Exception:
-            try:
-                px, py = self._root.winfo_pointerxy()
-            except Exception:
-                return
-        size = self._companion_size
-        pad = 32
-        total = size + pad
-        x = px + self._companion_offset
-        y = py + self._companion_offset
-        ox, oy, vw, vh = self._origin
-        if x + total > ox + vw:
-            x = px - total - self._companion_offset
-        if y + total > oy + vh:
-            y = py - total - self._companion_offset
-        x = max(ox, min(x, ox + max(0, vw - total)))
-        y = max(oy, min(y, oy + max(0, vh - total)))
-        try:
-            self._companion.geometry(f"{total}x{total}+{x}+{y}")
-            self._draw_companion()
-        except Exception:
-            self._companion_tick_scheduled = False
-            return
-        if self._root is not None:
-            self._root.after(33, self._tick_companion)
-        else:
-            self._companion_tick_scheduled = False
-
-    def _draw_companion(self) -> None:
-        canvas = self._companion_canvas
-        if canvas is None:
-            return
-        canvas.delete("all")
-        self._phase = (self._phase + 0.12) % (math.pi * 2)
-        size = self._companion_size
-        pad = 32
-        cx = (size + pad) / 2
-        cy = (size + pad) / 2
-        r = size * 0.34
-        pulse = 1.0 + 0.05 * math.sin(self._phase)
-        if self._companion_character == "orb":
-            canvas.create_oval(cx - r * 1.65, cy - r * 1.65, cx + r * 1.65, cy + r * 1.65,
-                               outline=_ACCENT_SOFT, width=1)
-            canvas.create_oval(cx - r * pulse, cy - r * pulse,
-                               cx + r * pulse, cy + r * pulse,
-                               outline=_ACCENT, width=max(2, size // 34))
-            canvas.create_oval(cx - r * 0.55, cy - r * 0.55,
-                               cx + r * 0.55, cy + r * 0.55,
-                               fill=_ACCENT_SOFT, outline="")
-            for index in range(3):
-                start = math.degrees(self._phase + index * 2.094)
-                canvas.create_arc(cx - r * 1.35, cy - r * 1.35,
-                                  cx + r * 1.35, cy + r * 1.35,
-                                  start=start, extent=58, style="arc",
-                                  outline=_ACCENT, width=2)
-            canvas.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, fill=_TEXT, outline="")
-        elif self._companion_character == "reticle":
-            spike = r * 1.6
-            for angle in (0, 90, 180, 270):
-                radians = math.radians(angle + 8)
-                canvas.create_line(cx + math.cos(radians) * r * 1.15,
-                                   cy + math.sin(radians) * r * 1.15,
-                                   cx + math.cos(radians) * spike,
-                                   cy + math.sin(radians) * spike,
-                                   fill=_ACCENT, width=2)
-            canvas.create_oval(cx - r, cy - r, cx + r, cy + r, outline=_ACCENT, width=2)
-            for index in range(4):
-                start = math.degrees(self._phase + index * 1.571)
-                canvas.create_arc(cx - r * 0.65, cy - r * 0.65,
-                                  cx + r * 0.65, cy + r * 0.65,
-                                  start=start, extent=54, style="arc",
-                                  outline=_TEXT, width=2)
-            canvas.create_line(cx - 5, cy, cx + 5, cy, fill=_TEXT, width=2)
-            canvas.create_line(cx, cy - 5, cx, cy + 5, fill=_TEXT, width=2)
-        else:
-            points: list[float] = []
-            for index in range(6):
-                angle = math.radians(60 * index - 30 + math.degrees(self._phase) * 0.25)
-                points.extend([cx + math.cos(angle) * r * 1.25,
-                               cy + math.sin(angle) * r * 1.25])
-            canvas.create_polygon(points, outline=_ACCENT, fill="", width=2)
-            inner: list[float] = []
-            for index in range(6):
-                angle = math.radians(60 * index - 30 - math.degrees(self._phase) * 0.4)
-                inner.extend([cx + math.cos(angle) * r * 0.55,
-                              cy + math.sin(angle) * r * 0.55])
-            canvas.create_polygon(inner, outline=_ACCENT_SOFT, fill="", width=1)
-            canvas.create_oval(cx - 4, cy - 4, cx + 4, cy + 4, fill=_TEXT, outline="")
 
     # -------------------------------------------------------------- quick ask
     def ask_prompt(self, label: str = "ASK SAKKATH",

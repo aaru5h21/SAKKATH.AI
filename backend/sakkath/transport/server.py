@@ -174,6 +174,8 @@ class WSServer:
         path = parsed.path
         if path in {"/", "/index.html"}:
             path = "/index.html"
+        if path == "/billing":
+            path = "/billing.html"
         return await self._serve_static(path, head=request.method == "HEAD")
 
     def _origin_allowed(self, request: Request) -> bool:
@@ -659,20 +661,6 @@ async def _cmd_ui_toggle_visible(server: WSServer, client: Client,
     return {"accepted": True}
 
 
-async def _cmd_ui_companion(server: WSServer, client: Client,
-                            message: Message) -> dict[str, Any]:
-    app = _app(server)
-    action = str(message.data.get("action", "configure")).lower()
-    if action not in {"configure", "toggle"}:
-        raise ProtocolError("action must be configure or toggle")
-    payload: dict[str, Any] = {"action": action, "source": f"websocket:{client.id}"}
-    for key in ("enabled", "character", "size", "offset_px"):
-        if key in message.data:
-            payload[key] = message.data[key]
-    await server.bus.publish(Topics.UI_COMPANION, payload, source="websocket")
-    return {**app._companion, "overlay_available": app.overlay.available}
-
-
 async def _cmd_ui_annotate(server: WSServer, client: Client,
                            message: Message) -> dict[str, Any]:
     app = _app(server)
@@ -877,7 +865,6 @@ _COMMANDS = {
     "assistant.stop": _cmd_assistant_stop,
     "screen.ask_area": _cmd_screen_ask_area,
     "ui.toggle_visible": _cmd_ui_toggle_visible,
-    "ui.companion": _cmd_ui_companion,
     "ui.annotate": _cmd_ui_annotate,
     "settings.get": _cmd_settings_get,
     "settings.update": _cmd_settings_update,

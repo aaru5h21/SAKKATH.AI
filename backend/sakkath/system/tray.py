@@ -37,7 +37,6 @@ class TrayIcon:
             pystray.MenuItem("Show Sakkath", lambda: self._show(), default=True),
             pystray.MenuItem("Quick ask", lambda: self._quick_ask()),
             pystray.MenuItem("Ask about screen area", lambda: self._area()),
-            pystray.MenuItem("Toggle companion", lambda: self._companion()),
             pystray.MenuItem("Stop speaking", lambda: self._stop()),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", lambda: self._quit()),
@@ -64,10 +63,6 @@ class TrayIcon:
 
     def _quick_ask(self) -> None:
         self.bus.publish_soon(Topics.UI_QUICK_ASK, {"source": "tray"},
-                              source="tray")
-
-    def _companion(self) -> None:
-        self.bus.publish_soon(Topics.UI_COMPANION, {"action": "toggle"},
                               source="tray")
 
     def _stop(self) -> None:

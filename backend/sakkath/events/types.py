@@ -98,7 +98,6 @@ class Topics:
     UI_CURSOR = "ui.cursor"
     UI_VISUAL = "ui.visual"          # structured explanation shown in the HUD
     UI_TOAST = "ui.toast"            # transient status/notification in the HUD
-    UI_COMPANION = "ui.companion"    # configure the desktop companion overlay
     UI_ANNOTATE = "ui.annotate"      # draw transient shapes on the desktop
     UI_TOGGLE_VISIBLE = "ui.toggle_visible"  # show/hide the main interface
     UI_QUICK_ASK = "ui.quick_ask"            # cursor-adjacent text prompt

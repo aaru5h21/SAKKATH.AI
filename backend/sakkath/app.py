@@ -69,10 +69,6 @@ _SETTING_SPECS: dict[str, tuple[str, Any]] = {
     "memory.store_sensitive": ("bool", None),
     "memory.retention_days": ("int", (1, 3650)),
     "reminders.announce": ("bool", None),
-    "ui.companion.enabled": ("bool", None),
-    "ui.companion.character": ("choice", {"orb", "reticle", "hex"}),
-    "ui.companion.size": ("choice", {"small", "medium", "large"}),
-    "ui.companion.offset_px": ("int", (0, 160)),
     "ui.exclude_from_capture": ("bool", None),
     "ui.area_selection_mode": ("choice", {"rectangle", "freehand"}),
     "ui.launch_at_login": ("bool", None),
@@ -84,7 +80,6 @@ _SETTING_SPECS: dict[str, tuple[str, Any]] = {
     "ui.hotkeys.quick_ask": ("str", None),
     "ui.hotkeys.toggle_interface": ("str", None),
     "ui.hotkeys.stop": ("str", None),
-    "ui.hotkeys.toggle_companion": ("str", None),
     "ui.language": ("str", None),
     "ui.low_power": ("bool", None),
     "ui.reduce_motion": ("bool", None),
@@ -209,12 +204,6 @@ class SakkathApp:
         self._started = False
         self._warmup: list[asyncio.Task[Any]] = []
         self._area_lock = asyncio.Lock()
-        self._companion = {
-            "enabled": bool(settings.ui.companion.enabled),
-            "character": settings.ui.companion.character,
-            "size": settings.ui.companion.size,
-            "offset_px": settings.ui.companion.offset_px,
-        }
         self._auto_update_task: asyncio.Task[Any] | None = None
 
     # ------------------------------------------------------------------ build
@@ -238,11 +227,6 @@ class SakkathApp:
         # 0.5 desktop services -------------------------------------------
         self.uia.start()
         self.overlay.start()
-        if self._companion["enabled"] and self.overlay.available:
-            try:
-                self.overlay.configure_companion(**self._companion)
-            except Exception:
-                log.warning("could not show desktop companion", exc_info=True)
 
         # 1. tools -------------------------------------------------------
         register_builtin_tools(self.registry, self.settings)
@@ -328,8 +312,6 @@ class SakkathApp:
                            source="app")
         self.bus.subscribe(Topics.UI_QUICK_ASK, self._on_quick_ask,
                            source="app")
-        self.bus.subscribe(Topics.UI_COMPANION, self._on_companion,
-                           source="app")
         self.bus.subscribe(Topics.UI_ANNOTATE, self._on_annotate,
                            source="app")
         self.bus.subscribe(Topics.VOICE_PTT, self._on_voice_ptt,
@@ -370,7 +352,6 @@ class SakkathApp:
                 "hotkeys": self.hotkeys.available,
                 "tray": self.tray.available,
                 "capture_exclusion": self.capture.enabled,
-                "companion": dict(self._companion),
             },
         }
         self.server.runtime_info.update({
@@ -609,47 +590,6 @@ class SakkathApp:
             source="app",
         )
 
-    async def _on_companion(self, event: Any) -> None:
-        if event.source == "app":
-            return
-        action = str(event.data.get("action", "configure")).lower()
-        if action == "toggle":
-            self._companion["enabled"] = not self._companion["enabled"]
-        else:
-            if "enabled" in event.data:
-                self._companion["enabled"] = _coerce_bool(
-                    event.data.get("enabled"), self._companion["enabled"])
-            if "character" in event.data:
-                character = str(event.data.get("character", "")).lower()
-                if character in {"orb", "reticle", "hex"}:
-                    self._companion["character"] = character
-            if "size" in event.data:
-                size = str(event.data.get("size", "")).lower()
-                if size in {"small", "medium", "large"}:
-                    self._companion["size"] = size
-            if "offset_px" in event.data:
-                try:
-                    offset = int(event.data.get("offset_px"))
-                except (TypeError, ValueError):
-                    offset = self._companion["offset_px"]
-                self._companion["offset_px"] = max(0, min(offset, 160))
-        self.settings.ui.companion.enabled = self._companion["enabled"]
-        self.settings.ui.companion.character = self._companion["character"]
-        self.settings.ui.companion.size = self._companion["size"]
-        self.settings.ui.companion.offset_px = self._companion["offset_px"]
-        if self.overlay.available:
-            try:
-                await asyncio.to_thread(
-                    self.overlay.configure_companion, **self._companion)
-            except Exception:
-                log.warning("could not configure companion", exc_info=True)
-        await self.bus.publish(
-            Topics.UI_COMPANION,
-            {**self._companion, "action": "state",
-             "overlay_available": self.overlay.available},
-            source="app",
-        )
-
     async def _on_annotate(self, event: Any) -> None:
         shapes = event.data.get("shapes")
         if not isinstance(shapes, list) or not shapes:
@@ -696,7 +636,6 @@ class SakkathApp:
                 "tray": self.tray.available,
                 "tray_reason": self.tray.unavailable_reason,
                 "capture_exclusion": self.capture.enabled,
-                "companion": dict(self._companion),
             },
             "autostart": {
                 "enabled": autostart.is_enabled(),
@@ -765,18 +704,6 @@ class SakkathApp:
             _set_path(stored, path, value)
         save_runtime_settings(stored, RUNTIME_SETTINGS_PATH)
 
-        if any(path.startswith("ui.companion.") for path in validated):
-            self._companion.update({
-                "enabled": self.settings.ui.companion.enabled,
-                "character": self.settings.ui.companion.character,
-                "size": self.settings.ui.companion.size,
-                "offset_px": self.settings.ui.companion.offset_px,
-            })
-            if self.overlay.available:
-                try:
-                    self.overlay.configure_companion(**self._companion)
-                except Exception:
-                    log.warning("could not apply companion settings", exc_info=True)
         if "ui.exclude_from_capture" in validated:
             self.capture.set_enabled(self.settings.ui.exclude_from_capture)
             if self.settings.ui.exclude_from_capture:
