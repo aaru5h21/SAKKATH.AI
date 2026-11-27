@@ -9,7 +9,7 @@ straight from the backend. Every subsystem talks only through a typed event bus 
 WebSocket protocol, so any piece (STT engine, database, renderer) can be swapped
 without touching the rest. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full design.
 
-**Repository:** [github.com/aaru5h21/SAKKATH.AI](https://github.com/aaru5h21/SAKKATH.AI)
+**Repository:** [github.com/aaru5h21/SAKKATH.AI](https://github.com/aaru5h21/SAKKATH.AI) · **Install guide:** [github.com/aaru5h21/SAKKATH.AI#quick-start](https://github.com/aaru5h21/SAKKATH.AI#quick-start)
 
 ---
 
@@ -56,7 +56,7 @@ without touching the rest. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full
   discover local/remote models, pick a model and choose voice defaults.
 - **Model discovery** - Settings can query any OpenAI-compatible `/models`
   endpoint (Ollama, LM Studio, vLLM, OpenAI) and populate a model picker.
-- **Graceful degradation** �?" optional capabilities (voice, vision, search, neural TTS)
+- **Graceful degradation** — optional capabilities (voice, vision, search, neural TTS)
   are imported lazily; if a dependency or device is missing, the rest still runs.
 
 ## Tech stack
@@ -93,6 +93,8 @@ Sakkath/
 ## Download
 
 SAKKATH is currently distributed as source code (no prebuilt installer or app bundle yet).
+
+**Install from GitHub:** follow the maintained [installation instructions](https://github.com/aaru5h21/SAKKATH.AI#quick-start), or use the short version below. Share `https://github.com/aaru5h21/SAKKATH.AI#quick-start` with anyone who needs setup steps.
 
 - **Download ZIP (no Git required):** open the [repository](https://github.com/aaru5h21/SAKKATH.AI), click **Code → Download ZIP**, then extract the folder.
 - **Clone with Git** (recommended if you want to pull updates):

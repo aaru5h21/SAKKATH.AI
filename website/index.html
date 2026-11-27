@@ -41,8 +41,6 @@ nav{display:flex;align-items:center;justify-content:space-between;gap:16px;paddi
 .pill{display:inline-block;background:var(--ink);color:var(--yellow);text-decoration:none;font-weight:600;font-size:15px;padding:10px 18px;border-radius:999px;white-space:nowrap;transition:transform .2s,border-color .2s;border:2px solid var(--ink)}
 .pill:hover{transform:translateY(-2px)}
 .pill.ghost{background:transparent;color:var(--ink)}
-.btn-upgrade{display:inline-block;background:var(--yellow);color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;padding:12px 22px;border-radius:999px;border:2px solid var(--yellow);transition:transform .2s,background .2s,color .2s}
-.btn-upgrade:hover{transform:translateY(-2px);background:transparent;color:var(--yellow)}
 
 /* hero */
 .hero{position:relative;min-height:560px;display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:center;padding-block:30px 90px}
@@ -159,7 +157,6 @@ footer a{text-decoration:none} footer a:hover{text-decoration:underline}
       <span class="navr">
         <a class="navlink" href="#features">Features</a>
         <a class="navlink" href="#start">Quick start</a>
-        <a class="navlink" href="#pricing">Pricing</a>
         <a class="navlink" href="#security">Security</a>
         <a class="pill" href="https://github.com/aaru5h21/SAKKATH.AI" target="_blank" rel="noopener">GitHub</a>
       </span>
@@ -301,53 +298,6 @@ http://127.0.0.1:8765/</code></pre>
   </div>
 </div>
 
-<div class="band dark" id="pricing">
-  <div class="wrap pad">
-    <h2>Pricing</h2>
-    <p class="sub">Plans and usage credits for SAKKATH.</p>
-    <p style="margin:-18px 0 26px"><a class="btn-upgrade" href="billing.html">Upgrade your plan &rarr;</a></p>
-    <div class="tscroll">
-    <table class="ptable">
-      <thead><tr><th>Plan</th><th>India price</th><th>International price</th><th>Included usage</th><th>Best for</th></tr></thead>
-      <tbody>
-        <tr><td>Free trial</td><td>14 days</td><td>14 days</td><td>Full core features, limited connected accounts</td><td>Letting users experience the daily briefing, inbox triage, drafts, and scheduling loop</td></tr>
-        <tr><td>Solo</td><td>₹999/month</td><td>$12/month</td><td>1 user; 300 credits/month</td><td>Founders, freelancers, consultants, and solo operators</td></tr>
-        <tr><td>Pro</td><td>₹1,999/month</td><td>$24/month</td><td>1 user; 800 credits/month; priority processing</td><td>Busy founders and professionals who rely on Sakkath daily</td></tr>
-        <tr><td>Team</td><td>₹1,499/user/month</td><td>$18/user/month</td><td>2–10 users; 600 credits/user/month; shared workspace and admin controls</td><td>Small startups and agencies</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <h3 style="font-family:var(--display);margin:10px 0 12px;font-size:28px">Credit costs</h3>
-    <div class="tscroll">
-    <table class="ptable">
-      <thead><tr><th>Action type</th><th>Suggested credit cost</th></tr></thead>
-      <tbody>
-        <tr><td>Daily briefing</td><td>1</td></tr>
-        <tr><td>Email summary or triage batch</td><td>1</td></tr>
-        <tr><td>Draft one email reply</td><td>2</td></tr>
-        <tr><td>Propose meeting times / create one event</td><td>2</td></tr>
-        <tr><td>Create one task or reminder</td><td>1</td></tr>
-        <tr><td>Meeting preparation brief</td><td>5</td></tr>
-        <tr><td>Extract action items from a meeting or long thread</td><td>5</td></tr>
-        <tr><td>Research brief with sources</td><td>8</td></tr>
-        <tr><td>Multi-step workflow across email, calendar, and tasks</td><td>10–20</td></tr>
-      </tbody>
-    </table>
-    </div>
-
-    <h3 style="font-family:var(--display);margin:34px 0 12px;font-size:28px">Billing &amp; credits</h3>
-    <p class="sub" style="margin-bottom:22px">Your plan, credits, payment method and invoices in one place. Credits reset on each renewal date.</p>
-    <div class="cols">
-      <div class="card"><span class="tag">Current plan</span><h3>Solo</h3><p>212 of 300 credits left. Example numbers for the design; real usage comes from the backend.</p></div>
-      <div class="card"><span class="tag">Credit usage</span><h3>Last 14 days</h3><p>14 days ago — Today. A usage chart will appear here once billing is connected.</p></div>
-      <div class="card"><span class="tag">Payment methods</span><h3>UPI · Card · Netbanking</h3><p>Payments open in Razorpay's secure window. Sakkath never sees your card number or UPI PIN.</p></div>
-    </div>
-    <div class="card" style="margin-top:20px">
-      <h3>Billing details &amp; invoices</h3>
-      <p>Name on invoice, billing email, GSTIN (optional), state and address. Tax is shown on the invoice when it applies. Questions about a charge? <a href="mailto:sakkath.ai7@gmail.com">sakkath.ai7@gmail.com</a></p>
-    </div>
-  </div>
-</div>
 <div class="band" id="security">
   <div class="wrap pad">
     <h2>Security model</h2>

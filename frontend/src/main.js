@@ -46,7 +46,7 @@ const splash = new Splash({
   reduced: preferences.get('look.reduceMotion')
     || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches),
 });
-const settingsPanel = new SettingsPanel(ws, toast, { prefs: preferences, onChange: applyPreference });
+const settingsPanel = new SettingsPanel(ws, toast, { prefs: preferences });
 const onboarding = new Onboarding(ws, toast);
 const transcriptDrawer = new TranscriptDrawer({ toast });
 const quickActions = new QuickActions({
@@ -65,6 +65,7 @@ const menus = new Menus({
   prefs: preferences,
   toast,
   onTeamChange: (name) => toast(`Workspace: ${name}`, 'ok'),
+  onIntro: () => onboarding.show(),
 });
 const dailyBriefing = new DailyBriefing({
   prefs: preferences,
@@ -375,9 +376,6 @@ function applyPreference(path, value) {
   } else if (path === 'team.name') {
     const btn = $('btnAccount');
     if (btn) btn.textContent = String(value || 'P').slice(0, 2).toUpperCase();
-  } else if (path === 'about.backendUrl') {
-    ws.setEndpoint(String(value || '').trim() || undefined)
-      .catch((err) => toast(`backend link failed · ${err.message}`, 'error'));
   } else if (path === 'privacy.rememberPreferences') {
     if (!value) toast('Preferences stay on this device for this session.', 'info');
   }

@@ -149,7 +149,6 @@ const ANS = {
     'Brief. Triage. Draft. Plan. Pick one.'
   ]
 };
-const COST = { brief:1, triage:1, draft:2, plan:2, dflt:0 };
 const QUICK = [ ['Brief me','brief the morning'], ['Triage inbox','triage my inbox'], ['Draft a reply','draft a reply'], ['Plan my day','plan my day'] ];
 
 function intent(q){
@@ -469,7 +468,6 @@ function ask(q){
   endTimer = setTimeout(() => {
     if (my !== speakToken) return;
     speak(ANS[k][cur], null);
-    if (COST[k]) { $('#meta').innerHTML = '<span class="chip">' + COST[k] + (COST[k] > 1 ? ' credits' : ' credit') + ' used (demo)</span>'; }
   }, 1300);
 }
 

@@ -25,11 +25,6 @@
 @keyframes pulse{50%{opacity:.35}}
 .ds .retry{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;background:transparent;border:1px solid var(--red);color:var(--red);border-radius:999px;padding:3px 10px;cursor:pointer;min-height:28px}
 .ds .right{display:flex;align-items:center;gap:8px;flex:none}
-.ds .pill{display:flex;align-items:center;gap:8px;background:rgba(22,20,15,.85);border:1px solid var(--line2);border-radius:999px;padding:6px 14px 6px 8px;min-height:40px;cursor:pointer;font-family:var(--mono);font-size:12.5px;white-space:nowrap}
-.ds .pill:hover{border-color:var(--accent)}
-.ds .pill svg{width:24px;height:24px;transform:rotate(-90deg);flex:none}
-.ds .pill[data-l="low"]{border-color:var(--amber);color:var(--amber)}
-.ds .pill[data-l="zero"]{border-color:var(--red);color:var(--red)}
 .ds .ib{width:42px;height:42px;border-radius:50%;background:rgba(22,20,15,.85);border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;position:relative}
 .ds .ib:hover{border-color:var(--accent)}
 .ds .ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -96,7 +91,7 @@
 .ds .sl div{display:flex;justify-content:space-between}
 .ds .sl output{font-family:var(--mono);font-size:12px;color:var(--fg)}
 .ds input[type=range]{width:100%;accent-color:var(--accent);height:28px}
-.ds select,input[type=time],input[type=text],input[type=url]{font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:9px 12px;min-height:42px;max-width:100%}
+.ds select,input[type=time],input[type=text],input[type=url],input[type=password]{font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:9px 12px;min-height:42px;max-width:100%}
 .ds select:focus,input:focus{border-color:var(--accent);outline:none}
 .ds .btn{font-weight:700;font-size:14.5px;border-radius:999px;padding:9px 18px;min-height:42px;cursor:pointer;border:2px solid var(--accent);background:var(--accent);color:#0c0b09}
 .ds .btn.ghost{background:transparent;color:var(--fg);border-color:var(--line2)}
@@ -105,7 +100,6 @@
 .ds .btn.sm{padding:6px 14px;min-height:36px;font-size:13.5px}
 .ds .chip{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:3px 10px;font-weight:700}
 .ds .chip.ok{background:rgba(70,224,140,.16);color:var(--ok)}.ds .chip.no{background:var(--line);color:var(--mute)}
-.ds .meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.ds .meter i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .ds .kbd{display:flex;gap:6px}
 .ds kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line2);border-bottom-width:2px;border-radius:8px;padding:3px 9px}
 .ds .status{font-size:13.5px;color:var(--ok);min-height:1.2em}
@@ -114,7 +108,6 @@
 .ds .two label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute)}
 @media (max-width:640px){
 .ds   .conn .lbl{display:none}
-.ds   .pill .txt small{display:none}
 .ds   .ib.hide-s{display:none}
 .ds   .drawer{top:auto;left:0;width:100%;height:88vh;border-left:0;border-top:1px solid var(--line2);border-radius:26px 26px 0 0;transform:translateY(102%)}
 .ds   .drawer.on{transform:none}

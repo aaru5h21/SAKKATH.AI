@@ -31,11 +31,6 @@ button{font:inherit;color:inherit}
 @keyframes pulse{50%{opacity:.35}}
 .retry{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;background:transparent;border:1px solid var(--red);color:var(--red);border-radius:999px;padding:3px 10px;cursor:pointer;min-height:28px}
 .right{display:flex;align-items:center;gap:8px;flex:none}
-.pill{display:flex;align-items:center;gap:8px;background:rgba(22,20,15,.85);border:1px solid var(--line2);border-radius:999px;padding:6px 14px 6px 8px;min-height:40px;cursor:pointer;font-family:var(--mono);font-size:12.5px;white-space:nowrap}
-.pill:hover{border-color:var(--accent)}
-.pill svg{width:24px;height:24px;transform:rotate(-90deg);flex:none}
-.pill[data-l="low"]{border-color:var(--amber);color:var(--amber)}
-.pill[data-l="zero"]{border-color:var(--red);color:var(--red)}
 .ib{width:42px;height:42px;border-radius:50%;background:rgba(22,20,15,.85);border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;position:relative}
 .ib:hover{border-color:var(--accent)}
 .ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -111,7 +106,6 @@ select:focus,input:focus{border-color:var(--accent);outline:none}
 .btn.sm{padding:6px 14px;min-height:36px;font-size:13.5px}
 .chip{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:3px 10px;font-weight:700}
 .chip.ok{background:rgba(70,224,140,.16);color:var(--ok)}.chip.no{background:var(--line);color:var(--mute)}
-.meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .kbd{display:flex;gap:6px}
 kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line2);border-bottom-width:2px;border-radius:8px;padding:3px 9px}
 .status{font-size:13.5px;color:var(--ok);min-height:1.2em}
@@ -120,7 +114,6 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
 .two label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute)}
 @media (max-width:640px){
   .conn .lbl{display:none}
-  .pill .txt small{display:none}
   .ib.hide-s{display:none}
   .drawer{top:auto;left:0;width:100%;height:88vh;border-left:0;border-top:1px solid var(--line2);border-radius:26px 26px 0 0;transform:translateY(102%)}
   .drawer.on{transform:none}
@@ -139,10 +132,6 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
     </div>
   </div>
   <div class="right">
-    <button class="pill" id="credits" type="button" data-l="ok" aria-label="Credits left. Open plan and credits">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#3a3524" stroke-width="3.5"/><circle id="cArc" cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="56.5" stroke-dashoffset="16.5"/></svg>
-      <span class="txt"><b id="cNum">212</b> <small>credits</small></span>
-    </button>
     <button class="ib" id="mic" type="button" aria-pressed="false" aria-label="Microphone" title="Microphone (hold Space)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg>
     </button>
@@ -157,8 +146,8 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
 </header>
 
 <div class="menu" id="menu" role="menu" aria-label="Account" hidden>
-  <div class="mhead"><b>Your account</b><span id="mPlan">Solo plan | 212 credits left</span></div>
-  <a class="mi" role="menuitem" href="billing.html">Plan and credits <small>Billing</small></a>
+  <div class="mhead"><b>Your account</b><span>Local mode</span></div>
+  <button class="mi" role="menuitem" type="button" data-go="settings">Settings</button>
   <button class="mi" role="menuitem" type="button" data-go="area">Area</button>
   <button class="mi" role="menuitem" type="button" data-go="reminders">Reminders</button>
   <div class="sep"></div>
@@ -177,8 +166,6 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
 <div id="demo-bar" role="group" aria-label="Demo controls">
   <label>Connection
     <span class="seg" id="dConn"><button type="button" data-v="ok" aria-pressed="true">Connected</button><button type="button" data-v="re" aria-pressed="false">Reconnecting</button><button type="button" data-v="off" aria-pressed="false">Offline</button></span></label>
-  <label>Credits left
-    <span class="seg" id="dCred"><button type="button" data-v="212" aria-pressed="true">212</button><button type="button" data-v="40" aria-pressed="false">40</button><button type="button" data-v="0" aria-pressed="false">0</button></span></label>
 </div>
 
 <div class="scrim" id="scrim"></div>
@@ -202,12 +189,6 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
         <div class="row"><div class="t">Google Calendar<small id="calS">Last synced 2 min ago</small></div><button class="btn sm ghost" data-conn="cal" type="button"></button></div>
         <div class="row"><div class="t">Tasks<small id="tasksS">Not connected</small></div><button class="btn sm ghost" data-conn="tasks" type="button"></button></div>
         <p class="note">Sakkath asks before sending any email or creating any event.</p>
-      </div></details>
-
-    <details id="s-plan"><summary>Plan and credits <small id="sPlanSm">Solo</small></summary>
-      <div class="sb">
-        <div class="row"><div class="t"><b id="pName">Solo plan</b><small id="pSub">Renews 12 Dec 2026</small></div><a class="btn sm ghost" href="billing.html" style="text-decoration:none;display:inline-flex;align-items:center">Manage billing</a></div>
-        <div><div class="row" style="margin-bottom:8px"><span>Credits left</span><b id="pLeft">212 of 300</b></div><div class="meter"><i id="pMeter" style="width:70%"></i></div></div>
       </div></details>
 
     <details id="s-brief"><summary>Daily briefing <small id="sBriefSm">8:30 AM</small></summary>
@@ -265,7 +246,7 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
   var S = {buddy:0, pitch:1.0, rate:1.0, lang:'en-IN', speak:true, gmail:true, cal:true, tasks:false, brTime:'08:30', brRead:true, qFrom:'22:00', qTo:'07:00', mem:true, sens:false, accent:true, rm:false, lp:false, snd:false, backend:'', mic:false, cam:false};
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) Object.keys(sv).forEach(function(k){ if (k in S) S[k] = sv[k]; }); } catch(e){}
   function save(){ try { var c = {}; Object.keys(S).forEach(function(k){ c[k] = S[k]; }); localStorage.setItem(KEY, JSON.stringify(c)); } catch(e){} }
-  var credits = 212, TOTAL = 300, connState = 'ok';
+  var connState = 'ok';
 
   /* ---- top bar ---- */
   function renderConn(){
@@ -275,19 +256,7 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
     $('stageMsg').textContent = connState === 'off' ? 'I cannot reach the server. Check your connection, then tap Retry.' : 'Ask me anything. I answer straight, no chat.';
     $('dConn').querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.v === connState)); });
   }
-  function renderCredits(){
-    var pct = credits / TOTAL, pill = $('credits');
-    pill.setAttribute('data-l', credits === 0 ? 'zero' : (pct < 0.2 ? 'low' : 'ok'));
-    $('cNum').textContent = credits;
-    $('cArc').setAttribute('stroke-dashoffset', String(56.5 * (1 - pct)));
-    pill.setAttribute('aria-label', credits + ' credits left. Open plan and credits');
-    $('mPlan').textContent = 'Solo plan | ' + credits + ' credits left';
-    $('pLeft').textContent = credits + ' of ' + TOTAL; $('pMeter').style.width = Math.round(pct * 100) + '%';
-    $('pMeter').style.background = credits === 0 ? 'var(--red)' : (pct < 0.2 ? 'var(--amber)' : 'var(--accent)');
-    $('dCred').querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-pressed', String(Number(b.dataset.v) === credits)); });
-  }
   $('dConn').onclick = function(e){ var b = e.target.closest('button'); if (b) { connState = b.dataset.v; renderConn(); } };
-  $('dCred').onclick = function(e){ var b = e.target.closest('button'); if (b) { credits = Number(b.dataset.v); renderCredits(); } };
   $('retry').onclick = function(){ connState = 're'; renderConn(); setTimeout(function(){ connState = 'ok'; renderConn(); }, 1200); };
   ['mic','cam'].forEach(function(k){
     var b = $(k); b.setAttribute('aria-pressed', String(!!S[k]));
@@ -326,7 +295,6 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
     (lastFocus || gear).focus();
   }
   gear.onclick = function(){ openDrawer(); };
-  $('credits').onclick = function(){ openDrawer('s-plan'); };
   $('close').onclick = closeDrawer; scrim.onclick = closeDrawer;
   document.addEventListener('keydown', function(e){
     if (e.key === 'Escape') { if (!menu.hidden) closeMenu(true); else closeDrawer(); }
@@ -403,6 +371,6 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
   };
 
   /* ---- init ---- */
-  renderBuddies(); syncSliders(); renderConns(); renderConn(); renderCredits(); applyAccent();
+  renderBuddies(); syncSliders(); renderConns(); renderConn(); applyAccent();
 })();
 </script>

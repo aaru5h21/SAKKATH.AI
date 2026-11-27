@@ -174,8 +174,6 @@ class WSServer:
         path = parsed.path
         if path in {"/", "/index.html"}:
             path = "/index.html"
-        if path == "/billing":
-            path = "/billing.html"
         return await self._serve_static(path, head=request.method == "HEAD")
 
     def _origin_allowed(self, request: Request) -> bool:

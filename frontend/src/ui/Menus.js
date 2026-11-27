@@ -7,11 +7,12 @@
 const $ = (id) => document.getElementById(id);
 
 export class Menus {
-  constructor({ prefs, toast, onTeamChange = () => {}, onBriefing = () => {} } = {}) {
+  constructor({ prefs, toast, onTeamChange = () => {}, onBriefing = () => {}, onIntro = () => {} } = {}) {
     this.prefs = prefs;
     this.toast = toast;
     this.onTeamChange = onTeamChange;
     this.onBriefing = onBriefing;
+    this.onIntro = onIntro;
     this._bind();
   }
 
@@ -36,6 +37,23 @@ export class Menus {
     $('teamWorkspace')?.addEventListener('change', (event) => {
       this.prefs.set('team.workspace', event.target.value.trim());
       this.onTeamChange(this.prefs.get('team.name'));
+    });
+
+    document.querySelectorAll('[data-go]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const action = button.dataset.go;
+        this.closeAll();
+        if (action === 'settings') $('btnSettings')?.click();
+        else if (action === 'area') $('btnArea')?.click();
+        else if (action === 'reminders') $('btnReminders')?.click();
+        else if (action === 'briefing') this.onBriefing();
+        else if (action === 'intro') this.onIntro();
+        else if (action === 'feedback') {
+          window.open('https://github.com/aaru5h21/SAKKATH.AI/issues', '_blank', 'noopener');
+        } else if (action === 'signout') {
+          this.toast('Local mode - no account to sign out of.', 'info');
+        }
+      });
     });
 
     document.addEventListener('click', (event) => {
