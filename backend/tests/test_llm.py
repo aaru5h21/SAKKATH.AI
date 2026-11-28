@@ -94,6 +94,37 @@ async def test_invalid_tool_arguments_degrade_to_empty(settings):
     assert result.tool_calls[0].arguments == {}
 
 
+async def test_list_content_and_reasoning_fallback(settings):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={
+            "model": "fake-model",
+            "choices": [{"message": {
+                "role": "assistant",
+                "content": [{"type": "text", "text": "OK"}],
+            }, "finish_reason": "stop"}],
+        })
+
+    provider = await _provider(settings, handler)
+    result = await provider.chat([ChatMessage(role="user", content="x")])
+    await provider.close()
+    assert result.text == "OK"
+
+    def handler_reasoning(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={
+            "model": "fake-model",
+            "choices": [{"message": {
+                "role": "assistant",
+                "content": None,
+                "reasoning_content": "Reasoned OK",
+            }, "finish_reason": "stop"}],
+        })
+
+    provider = await _provider(settings, handler_reasoning)
+    result = await provider.chat([ChatMessage(role="user", content="x")])
+    await provider.close()
+    assert result.text == "Reasoned OK"
+
+
 async def test_transient_errors_are_retried(settings, monkeypatch):
     monkeypatch.setattr(openai_compat, "_BACKOFF_BASE_S", 0.0)
     calls = {"n": 0}

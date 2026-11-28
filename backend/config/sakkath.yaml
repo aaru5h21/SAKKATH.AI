@@ -23,7 +23,7 @@ security:
 llm:
   provider: openai_compat
   base_url: https://ai.hackclub.com/proxy/v1
-  model: openai/gpt-oss-20b
+  model: google/gemma-4-31b-it:free
   api_key_env: HACKCLUB_API_KEY            # set HACKCLUB_API_KEY in backend/.env
   temperature: 0.4
   max_tokens: 1024

@@ -145,7 +145,7 @@ class OpenAICompatProvider(LLMProvider):
             ))
 
         return LLMResponse(
-            text=message.get("content") or "",
+            text=_content_text(message),
             tool_calls=tool_calls,
             finish_reason=str(choice.get("finish_reason") or "stop"),
             usage=body.get("usage") or {},
@@ -224,6 +224,31 @@ class OpenAICompatProvider(LLMProvider):
     def describe(self) -> dict[str, Any]:
         return {"provider": self.name, "base_url": self.settings.base_url,
                 "model": self.settings.model}
+
+
+def _content_text(message: dict[str, Any]) -> str:
+    """Normalize provider message content (string, parts list, or reasoning)."""
+    content = message.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                text = item.get("text")
+                if isinstance(text, str):
+                    parts.append(text)
+                elif isinstance(text, dict) and isinstance(text.get("value"), str):
+                    parts.append(text["value"])
+        if parts:
+            return "".join(parts)
+    for key in ("reasoning_content", "reasoning"):
+        value = message.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+    return ""
 
 
 def _error_message(response: httpx.Response) -> str:

@@ -340,6 +340,7 @@ function makeKallu() {
 const BUILD = [makeOrb, makeAnabe, makeAshta, makeHaavu, makeKallu];
 const BUILD_IDS = BUDDIES.map((buddy) => buddy.id);
 const FLOOR = -1.32;
+const BUDDY_SCALE = 1.35;
 const ease = (x) => {
   const c1 = 1.70158;
   const c3 = c1 + 1;
@@ -350,6 +351,8 @@ export class BuddyScene {
   constructor() {
     this.group = new THREE.Group();
     this.stage = new THREE.Group();
+    this.stage.scale.setScalar(BUDDY_SCALE);
+    this.stage.position.y = (1 - BUDDY_SCALE) * FLOOR;
     this.group.add(this.stage);
 
     this.group.add(new THREE.AmbientLight(0xffffff, 1.1));
@@ -366,6 +369,7 @@ export class BuddyScene {
     );
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = FLOOR;
+    this.shadow.scale.setScalar(BUDDY_SCALE);
     this.group.add(this.shadow);
 
     this.ringMat = new THREE.MeshBasicMaterial({
@@ -374,6 +378,7 @@ export class BuddyScene {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(1.72, 1.78, 72), this.ringMat);
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = FLOOR + 0.01;
+    this.ring.scale.setScalar(BUDDY_SCALE);
     this.group.add(this.ring);
 
     this.pulseMat = new THREE.MeshBasicMaterial({
@@ -382,6 +387,7 @@ export class BuddyScene {
     this.pulse = new THREE.Mesh(new THREE.RingGeometry(1.72, 1.77, 72), this.pulseMat);
     this.pulse.rotation.x = -Math.PI / 2;
     this.pulse.position.y = FLOOR + 0.01;
+    this.pulse.scale.setScalar(BUDDY_SCALE);
     this.group.add(this.pulse);
 
     const n = 220;
@@ -491,10 +497,10 @@ export class BuddyScene {
     this.current.update(t, state, this._lvl);
     if (this.current.face) this.current.face.set(this._lvl, blink, lx, ly);
 
-    this.shadow.scale.setScalar(1 - bob * 1.5);
+    this.shadow.scale.setScalar(BUDDY_SCALE * (1 - bob * 1.5));
     this.ring.rotation.z = t * 0.2;
     const pa = state === 'listening' ? (t * 0.9) % 1 : talk ? (t * 1.6) % 1 : 0;
-    this.pulse.scale.setScalar(1 + pa * 0.55);
+    this.pulse.scale.setScalar(BUDDY_SCALE * (1 + pa * 0.55));
     this.pulseMat.opacity = (state === 'listening' || talk) ? (1 - pa) * 0.6 : 0;
     this.ringMat.opacity = state === 'thinking' ? 0.35 + Math.abs(Math.sin(t * 5)) * 0.5 : 0.7;
     this.stars.rotation.y = t * 0.01;
