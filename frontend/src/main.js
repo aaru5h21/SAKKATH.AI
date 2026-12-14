@@ -28,7 +28,15 @@ import { greeting, IdleJokes } from './ui/Polish.js';
 const $ = (id) => document.getElementById(id);
 
 const state = new AppState();
-const scene = new SceneManager($('app'), state);
+let scene;
+try {
+  scene = new SceneManager($('app'), state);
+} catch (err) {
+  console.error('SceneManager init failed', err);
+  const noop = () => {};
+  const cam = { position: { x: 0, y: 0.6, z: 8.4, set: noop }, aspect: 1, updateProjectionMatrix: noop, lookAt: noop };
+  scene = { camera: cam, start: noop, dispose: noop, setCharacter: noop, setBloom: noop, setBuddyLevel: noop, setLowPower: noop, setCursorParallax: noop, setGaze: noop, onFrame: null };
+}
 const audio = new AudioReactiveController();
 const cursor = new CursorController();
 const visualPanel = new VisualPanel($('visualPanel'));
@@ -725,7 +733,12 @@ function boot() {
   applyAllPreferences();
   renderState();
   renderConnection();
-  scene.start();
+  try {
+    scene.start();
+  } catch (err) {
+    console.error('scene.start failed', err);
+    toast(`3D failed to start — ${err?.message || err}`, 'error', 8000);
+  }
   splash.play();
 
   ws.connect().then(async () => {
