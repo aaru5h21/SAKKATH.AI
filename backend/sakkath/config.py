@@ -22,10 +22,19 @@ from pydantic import BaseModel, Field, ValidationError
 
 from sakkath.errors import ConfigError
 
-BACKEND_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_CONFIG_PATH = BACKEND_ROOT / "config" / "sakkath.yaml"
+PACKAGE_ROOT = Path(__file__).resolve().parent
+BACKEND_ROOT = PACKAGE_ROOT.parent
+_REPO_CONFIG_PATH = BACKEND_ROOT / "config" / "sakkath.yaml"
+_PACKAGE_CONFIG_PATH = PACKAGE_ROOT / "sakkath.yaml"
+# Prefer the editable repo config; fall back to the copy bundled in the wheel.
+_EDITABLE_INSTALL = _REPO_CONFIG_PATH.is_file()
+DEFAULT_CONFIG_PATH = (_REPO_CONFIG_PATH if _EDITABLE_INSTALL
+                       else _PACKAGE_CONFIG_PATH)
+# Repo checkout writes state next to the package; an installed wheel writes to
+# a user-owned directory instead of polluting site-packages.
+DATA_ROOT = (BACKEND_ROOT / "data") if _EDITABLE_INSTALL else (Path.home() / ".sakkath")
 DEFAULT_ENV_PATH = BACKEND_ROOT / ".env"
-RUNTIME_SETTINGS_PATH = BACKEND_ROOT / "data" / "runtime_settings.json"
+RUNTIME_SETTINGS_PATH = DATA_ROOT / "runtime_settings.json"
 
 
 # --------------------------------------------------------------------------- #
@@ -110,7 +119,7 @@ class LLMConfig(BaseModel):
 
 class MemoryConfig(BaseModel):
     backend: Literal["sqlite"] = "sqlite"
-    path: str = str(BACKEND_ROOT / "data" / "sakkath.db")
+    path: str = str(DATA_ROOT / "sakkath.db")
     short_term_turns: int = 12
     retention_days: int = 365
     # Privacy: sensitive content is redacted unless explicitly enabled.
@@ -157,7 +166,7 @@ class ToolConfig(BaseModel):
 
 class RemindersConfig(BaseModel):
     enabled: bool = True
-    path: str = str(BACKEND_ROOT / "data" / "reminders.db")
+    path: str = str(DATA_ROOT / "reminders.db")
     check_interval_s: float = 1.0
     announce: bool = True
     max_active: int = 500
@@ -288,7 +297,7 @@ class UIConfig(BaseModel):
 
 class LoggingConfig(BaseModel):
     level: str = "INFO"
-    json_file: str = str(BACKEND_ROOT / "logs" / "sakkath.jsonl")
+    json_file: str = str(DATA_ROOT / "logs" / "sakkath.jsonl")
     console: bool = True
     console_level: str = "INFO"
     capture_uvicorn: bool = True

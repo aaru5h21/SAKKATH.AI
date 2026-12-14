@@ -1,0 +1,80 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sakkath-ai"
+version = "0.1.0"
+description = "SAKKATH AI - a personal AI assistant with a desktop agent and Three.js HUD"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "aaru5h21" }]
+keywords = ["ai", "assistant", "llm", "desktop", "hud"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: Microsoft :: Windows",
+]
+dependencies = [
+    "pydantic>=2.6",
+    "PyYAML>=6.0",
+    "websockets>=13.0",
+    "httpx>=0.27",
+    "python-dotenv>=1.0",
+    "jsonschema>=4.21",
+    "numpy>=1.26",
+    "fastapi>=0.110",
+]
+
+[project.optional-dependencies]
+system = [
+    "psutil>=5.9",
+    "Pillow>=10.0",
+]
+desktop = [
+    "keyring>=24.0",
+    "pynput>=1.7",
+    "pystray>=0.19",
+    "ddgs>=6.0",
+]
+voice = [
+    "sounddevice>=0.4",
+    "pyttsx3>=2.90",
+    "edge-tts>=6.1",
+    "faster-whisper>=1.0",
+    "webrtcvad>=2.0",
+]
+vision = [
+    "opencv-python>=4.9",
+    "mediapipe>=0.10",
+]
+web = [
+    "uvicorn>=0.29",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "build>=1.0",
+]
+
+[project.scripts]
+sakkath = "sakkath.__main__:main"
+
+[tool.setuptools]
+package-dir = { "" = "backend" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+include = ["sakkath*"]
+
+[tool.setuptools.package-data]
+sakkath = [
+    "sakkath.yaml",
+    "desktop/*.ps1",
+    "vision/*.ps1",
+]
+
+# Tell Vercel where the FastAPI `app` object lives (limited HTTP deployment).
+[tool.vercel]
+entrypoint = "index:app"

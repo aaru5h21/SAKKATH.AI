@@ -31,3 +31,8 @@ Thumbs.db
 
 # --- transient -------------------------------------------------------------
 .git-rewrite/
+
+# --- build / deploy artifacts ---------------------------------------------
+dist/
+build/
+.vercel/

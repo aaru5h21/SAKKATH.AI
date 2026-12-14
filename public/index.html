@@ -1,0 +1,1193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>SAKKATH.AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Hanken+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Kannada:wght@600&display=swap">
+  <style>
+    :root {
+      --bg: #0c0b09;
+      --panel: #16140f;
+      --line: #2c281a;
+      --fg: #fff4d6;
+      --mute: #b9ad8a;
+      --brand: #FFD60A;
+      --accent: #5ED3F3;
+      --cyan: var(--accent);
+      --cyan-rgb: 94, 211, 243;
+      --cyan-dim: rgba(var(--cyan-rgb), 0.32);
+      --text: var(--fg);
+      --muted: var(--mute);
+      --display: 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif;
+      --body: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; margin: 0; overflow: hidden;
+      background: radial-gradient(70% 55% at 50% 40%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%), var(--bg);
+      color: var(--text); font-family: var(--body); transition: background 0.5s;
+    }
+    #app { position: fixed; inset: 0; }
+    #app canvas { display: block; width: 100%; height: 100%; }
+    #hud {
+      position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto;
+      gap: 12px; pointer-events: none;
+      padding-block: 14px;
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
+    }
+    #hud button, #hud input, #hud form, #hud nav,
+    #hud aside, #hud .db, #hud details,
+    #hud summary, #hud select, #hud a { pointer-events: auto; font: inherit; }
+    #hud .scrim.show { pointer-events: auto; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .brand {
+      font-family: var(--mono); font-weight: 700; font-size: 13px;
+      letter-spacing: 0.14em; text-transform: uppercase; color: var(--brand);
+    }
+    .brand span { color: var(--mute); }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      font-family: var(--mono); font-weight: 500; font-size: 11px;
+      letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg);
+      background: rgba(22, 20, 15, 0.75); border: 1px solid var(--line);
+      border-radius: 999px; padding: 7px 12px; min-height: 32px;
+      cursor: pointer; backdrop-filter: blur(6px);
+    }
+    .chip:hover { border-color: var(--accent); }
+    .chip.on, .chip[aria-pressed="true"] {
+      color: #0c0b09; background: var(--accent); border-color: var(--accent);
+    }
+    .chip.none { opacity: 0.55; }
+    #hud button:focus-visible, #hud input:focus-visible {
+      outline: 2px solid var(--fg); outline-offset: 2px;
+    }
+    .mid { display: flex; align-items: flex-start; min-height: 0; }
+    #coreReadout { display: flex; flex-direction: column; gap: 4px; max-width: 360px; margin-top: 1cm; }
+    .readout-label {
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.16em;
+      color: var(--mute); text-transform: uppercase;
+    }
+    #coreState {
+      margin: 0; font-family: var(--display); font-weight: 800;
+      font-size: clamp(26px, 5vw, 44px); line-height: 1; letter-spacing: -0.01em;
+      color: var(--accent); transition: color 0.4s;
+    }
+    #coreLine { margin: 0; color: var(--mute); font-size: 14px; line-height: 1.4; }
+    .state-chips { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; pointer-events: auto; }
+    .state-chips .chip { cursor: default; min-height: 28px; padding: 5px 10px; }
+    .state-chips .chip.active {
+      color: #0c0b09; background: var(--accent); border-color: var(--accent);
+    }
+    .bottom {
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      width: 100%; max-width: 860px; margin: 0 auto;
+    }
+    .buddy-stack { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+    .who {
+      position: fixed; left: max(18px, env(safe-area-inset-left, 0px));
+      bottom: max(18px, env(safe-area-inset-bottom, 0px)); z-index: 24;
+      display: grid; gap: 2px; max-width: min(330px, 30vw);
+      padding: 10px 14px; text-align: left;
+      border-left: 2px solid var(--accent); border-radius: 4px;
+      background: rgba(10, 9, 0, 0.72); backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    #buddyName {
+      font-family: var(--display); font-weight: 800; font-size: 25px;
+      line-height: 1; color: var(--accent);
+    }
+    #buddyKn {
+      font-style: normal; font-family: 'Noto Sans Kannada', sans-serif;
+      font-weight: 600; font-size: 16px; color: var(--mute);
+    }
+    #buddyRole { font-size: 13px; line-height: 1.35; color: var(--mute); }
+    #caption {
+      min-height: 3.2em; margin: 0; text-align: center;
+      font-size: clamp(19px, 2.9vw, 25px); line-height: 1.4; font-weight: 600;
+      text-wrap: balance; max-width: 34em;
+    }
+    #meta {
+      display: flex; gap: 10px; align-items: center; justify-content: center;
+      flex-wrap: wrap; min-height: 34px;
+    }
+    #meta .chip { cursor: default; pointer-events: auto; }
+    #confirmCard {
+      display: none; position: fixed; right: max(22px, env(safe-area-inset-right, 0px));
+      bottom: 88px; z-index: 30; width: min(380px, 90vw); pointer-events: auto;
+      border: 1px solid rgba(255, 214, 10, 0.45);
+      background: rgba(20, 14, 2, 0.94); padding: 14px 16px;
+      border-radius: 8px; box-shadow: 0 0 42px rgba(255, 198, 92, 0.16);
+    }
+    #confirmCard.show { display: block; }
+    #confirmCard h2 {
+      margin: 0 0 7px; font-size: 12px; letter-spacing: 0.2em; color: #ffc65c;
+    }
+    #confirmDesc { font-size: 13px; line-height: 1.4; }
+    #confirmArgs {
+      margin-top: 7px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere;
+    }
+    .confirm-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .confirm-actions button { flex: 1; padding: 7px; border-radius: 4px; cursor: pointer; }
+    #confirmApprove { background: #ffc65c; border: 1px solid #ffc65c; color: #1a1202; }
+    #confirmDeny { background: transparent; border: 1px solid #ff6f85; color: #ff9aab; }
+    #chatBar { display: flex; gap: 10px; width: 100%; }
+    #chatInput {
+      flex: 1; min-width: 0; height: 58px; box-sizing: border-box;
+      border-radius: 999px; border: 1.5px solid var(--line);
+      background: rgba(22, 20, 15, 0.85); color: var(--fg);
+      font: inherit; font-size: 18px; padding: 0 22px; backdrop-filter: blur(6px);
+    }
+    #chatInput::placeholder { color: var(--mute); }
+    #chatInput:focus { border-color: var(--accent); }
+    #btnSend, #btnMic {
+      height: 58px; min-width: 58px; border: 0; border-radius: 999px;
+      background: var(--accent); color: #0c0b09; font: inherit;
+      font-weight: 700; font-size: 16px; cursor: pointer; transition: background 0.4s;
+    }
+    #btnSend { padding: 0 26px; }
+    #btnMic {
+      padding: 0 18px; background: rgba(22, 20, 15, 0.85);
+      color: var(--fg); border: 1.5px solid var(--line);
+      font-family: var(--mono); font-size: 13px; letter-spacing: 0.1em;
+    }
+    #btnMic[aria-pressed="true"], #btnMic.on { background: var(--accent); color: #0c0b09; }
+    #picker {
+      display: flex; gap: 10px; overflow-x: auto; max-width: 100%;
+      padding: 6px 2px 2px; scrollbar-width: none;
+    }
+    #picker::-webkit-scrollbar { display: none; }
+    .pick {
+      flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      background: none; border: 0; color: var(--mute); font: inherit;
+      font-size: 13px; font-weight: 700; cursor: pointer; padding: 2px 8px; min-width: 74px;
+    }
+    .pick .mini {
+      width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--line);
+      display: grid; place-items: center; box-sizing: border-box;
+      background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--mini) 38%, transparent), transparent 70%);
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .pick .mini svg { width: 88%; height: 88%; display: block; }
+    .pick[aria-pressed="true"] { color: var(--fg); }
+    .pick[aria-pressed="true"] .mini {
+      border-color: var(--mini); transform: scale(1.08);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--mini) 45%, transparent);
+    }
+    @media (max-width: 720px) {
+      .who { max-width: min(260px, 42vw); padding: 8px 10px; }
+      #buddyRole { font-size: 12px; }
+      .bottom { max-width: 100%; }
+    }
+    @media (max-width: 560px) {
+      #coreLine { display: none; }
+      .who { left: 10px; bottom: 10px; max-width: 44vw; padding: 7px 9px; }
+      #buddyName { font-size: 19px; }
+      #buddyKn { font-size: 13px; }
+      #buddyRole { font-size: 11px; }
+      .chip { padding: 6px 10px; }
+      #chatInput { height: 52px; font-size: 16px; padding: 0 16px; }
+      #btnSend, #btnMic { height: 52px; min-width: 52px; }
+      #btnSend { padding: 0 18px; }
+      #btnMic { padding: 0 10px; font-size: 11px; }
+      .pick { min-width: 64px; }
+      .pick .mini { width: 48px; height: 48px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body { transition: none; }
+      .pick .mini { transition: none; }
+    }
+    #toasts {
+      position: fixed; right: 24px; bottom: 88px; display: flex; flex-direction: column;
+      gap: 7px; width: min(330px, 80vw); pointer-events: none;
+    }
+    body:has(#confirmCard.show) #toasts { bottom: 300px; }
+    #transcript {
+      position: fixed; right: 24px; bottom: 148px; z-index: 22;
+      width: min(340px, 82vw); max-height: min(34vh, 300px);
+      display: flex; flex-direction: column; overflow: hidden;
+      border: 1px solid var(--line); border-radius: 8px;
+      background: rgba(10, 9, 0, 0.82); backdrop-filter: blur(8px);
+    }
+    body:has(#confirmCard.show) #transcript { bottom: 350px; }
+    .transcript-head {
+      padding: 8px 11px; border-bottom: 1px solid var(--line);
+      color: var(--brand); font-family: var(--mono);
+      font-size: 10px; letter-spacing: 0.18em;
+    }
+    #transcriptLines { overflow-y: auto; padding: 8px 11px; scrollbar-width: thin; }
+    .transcript-line {
+      margin: 0 0 7px; font-family: var(--mono); font-size: 11px;
+      line-height: 1.45; overflow-wrap: anywhere; color: var(--fg);
+    }
+    .transcript-line.user { color: var(--mute); }
+    .transcript-line b { color: var(--accent); font-weight: 700; }
+    .toast {
+      padding: 9px 11px; border-left: 2px solid var(--cyan); background: rgba(0, 0, 0, 0.9);
+      color: var(--text); font-size: 11px; line-height: 1.35; transition: opacity 0.35s, transform 0.35s;
+    }
+    .toast.ok { border-color: #5cffb1; }
+    .toast.error { border-color: #ff4d6d; }
+    .toast.out { opacity: 0; transform: translateX(8px); }
+    #btnReminders.active { color: #000000; background: var(--cyan); border-color: var(--cyan); }
+    #reminderPanel {
+      position: fixed; top: 74px; right: 22px; z-index: 20;
+      width: min(340px, 86vw); max-height: min(62vh, 580px);
+      display: none; flex-direction: column;
+      border: 1px solid var(--line); background: rgba(3, 12, 20, 0.92);
+      border-radius: 4px; padding: 12px;
+      box-shadow: 0 0 42px rgba(var(--cyan-rgb), 0.10);
+    }
+    #reminderPanel.show { display: flex; }
+    .reminder-head {
+      display: flex; justify-content: space-between; align-items: center;
+      letter-spacing: 0.2em; font-size: 11px; color: var(--cyan);
+    }
+    .reminder-head button {
+      background: transparent; border: 0; color: var(--muted);
+      font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px;
+    }
+    .reminder-head button:hover { color: var(--text); }
+    #reminderForm { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    #reminderForm input {
+      background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line);
+      color: var(--text); padding: 7px 8px; border-radius: 3px; outline: 0;
+      letter-spacing: 0.03em;
+    }
+    #reminderForm input:focus { border-color: var(--cyan); }
+    #reminderForm .row { display: flex; gap: 6px; }
+    #reminderForm .row input { flex: 1; min-width: 0; }
+    #reminderAdd {
+      background: var(--cyan); color: #06151b; border: 0; border-radius: 3px;
+      padding: 7px 12px; cursor: pointer; letter-spacing: 0.12em;
+    }
+    .reminder-hint { color: var(--muted); font-size: 10px; line-height: 1.35; }
+    #reminderList {
+      overflow-y: auto; display: flex; flex-direction: column;
+      gap: 6px; margin: 10px 0 4px; scrollbar-width: thin;
+    }
+    .reminder-item {
+      border-left: 2px solid var(--cyan); background: rgba(var(--cyan-rgb), 0.05);
+      padding: 7px 9px;
+    }
+    .reminder-due { color: var(--cyan); font-size: 10px; letter-spacing: 0.08em; }
+    .reminder-text { font-size: 12px; margin: 3px 0 6px; line-height: 1.35; overflow-wrap: anywhere; }
+    .reminder-actions { display: flex; gap: 6px; }
+    .reminder-actions button {
+      background: transparent; border: 1px solid var(--line); color: var(--muted);
+      padding: 3px 8px; font-size: 10px; border-radius: 2px; cursor: pointer;
+      letter-spacing: 0.08em;
+    }
+    .reminder-actions button:hover { color: var(--text); border-color: var(--cyan); }
+    #reminderEmpty { color: var(--muted); font-size: 11px; padding: 8px 2px; }
+    #visualPanel {
+      position: fixed; top: 74px; left: 22px; z-index: 21;
+      width: min(430px, 90vw); max-height: min(70vh, 640px);
+      display: none; flex-direction: column;
+      border: 1px solid var(--line); background: rgba(3, 12, 20, 0.94);
+      border-radius: 4px; box-shadow: 0 0 46px rgba(var(--cyan-rgb), 0.12);
+      animation: visual-in 0.24s ease-out;
+    }
+    #visualPanel.show { display: flex; }
+    @keyframes visual-in {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .visual-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px 0; letter-spacing: 0.2em; font-size: 10px;
+    }
+    #visualKind { color: var(--cyan); text-transform: uppercase; }
+    .visual-head button {
+      background: transparent; border: 0; color: var(--muted);
+      font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px;
+    }
+    .visual-head button:hover { color: var(--text); }
+    #visualBody {
+      overflow-y: auto; padding: 8px 16px 16px; scrollbar-width: thin;
+    }
+    .visual-title { font-size: 19px; line-height: 1.2; letter-spacing: 0.03em; }
+    .visual-subtitle { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .visual-text { margin-top: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+    .visual-caption { margin-top: 12px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+    .visual-bullets { margin: 12px 0 0; padding-left: 16px; }
+    .visual-bullets li { margin: 0 0 7px; font-size: 12px; line-height: 1.45; }
+    .visual-steps { display: flex; flex-direction: column; gap: 9px; margin-top: 13px; }
+    .visual-step { display: flex; gap: 10px; align-items: flex-start; }
+    .visual-step-num {
+      flex: 0 0 auto; width: 21px; height: 21px; border: 1px solid var(--cyan);
+      border-radius: 50%; color: var(--cyan); font-size: 10px;
+      display: grid; place-items: center;
+    }
+    .visual-step-title { font-size: 12px; line-height: 1.35; }
+    .visual-step-text { color: var(--muted); font-size: 11px; line-height: 1.4; margin-top: 2px; }
+    .visual-events { display: flex; flex-direction: column; gap: 0; margin-top: 12px; }
+    .visual-event {
+      position: relative; padding: 0 0 12px 17px;
+      border-left: 1px solid var(--line); margin-left: 4px;
+    }
+    .visual-event:last-child { border-left-color: transparent; padding-bottom: 0; }
+    .visual-event::before {
+      content: ""; position: absolute; left: -3px; top: 3px;
+      width: 5px; height: 5px; border-radius: 50%; background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan-dim);
+    }
+    .visual-event-when { color: var(--cyan); font-size: 10px; letter-spacing: 0.08em; }
+    .visual-event-text { font-size: 11px; line-height: 1.4; margin-top: 2px; }
+    .visual-bars { display: flex; flex-direction: column; gap: 8px; margin-top: 13px; }
+    .visual-bar-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+    .visual-bar-label { font-size: 11px; line-height: 1.3; }
+    .visual-bar-value { color: var(--cyan); font-size: 10px; }
+    .visual-bar-track {
+      grid-column: 1 / -1; height: 5px; background: rgba(var(--cyan-rgb), 0.09);
+      border-radius: 3px; overflow: hidden;
+    }
+    .visual-bar-fill {
+      height: 100%; min-width: 2px; background: var(--cyan);
+      box-shadow: 0 0 9px var(--cyan-dim); transition: width 0.35s ease-out;
+    }
+    .visual-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 10px; }
+    .visual-table th {
+      text-align: left; color: var(--cyan); font-weight: 500; letter-spacing: 0.06em;
+      border-bottom: 1px solid var(--line); padding: 5px 6px;
+    }
+    .visual-table td { padding: 5px 6px; border-bottom: 1px solid rgba(var(--cyan-rgb), 0.08); }
+    .visual-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
+    .visual-compare-col {
+      border: 1px solid var(--line); background: rgba(var(--cyan-rgb), 0.04); padding: 9px 10px;
+    }
+    .visual-compare-title { color: var(--cyan); font-size: 10px; letter-spacing: 0.09em; }
+    .visual-compare-items { margin: 7px 0 0; padding-left: 14px; }
+    .visual-compare-items li { font-size: 10px; line-height: 1.4; margin-bottom: 5px; }
+    .visual-formula {
+      margin-top: 14px; padding: 13px 11px; border: 1px solid var(--line);
+      background: rgba(var(--cyan-rgb), 0.05); color: #b9f3ff;
+      font-size: 16px; line-height: 1.45; text-align: center; overflow-wrap: anywhere;
+    }
+    .visual-diagram-scroll { margin-top: 12px; overflow-x: auto; padding-bottom: 4px; }
+    .visual-diagram { display: block; max-width: none; }
+    .visual-diagram-edge {
+      fill: none; stroke: rgba(var(--cyan-rgb), 0.48); stroke-width: 1.4;
+    }
+    .visual-diagram-arrow path { fill: var(--cyan); }
+    .visual-diagram-edge-label {
+      fill: var(--cyan); font-size: 9px; letter-spacing: 0.04em;
+      paint-order: stroke; stroke: #030c14; stroke-width: 4px; stroke-linejoin: round;
+    }
+    .visual-diagram-node rect {
+      fill: rgba(var(--cyan-rgb), 0.06); stroke: rgba(var(--cyan-rgb), 0.38);
+    }
+    .visual-diagram-node-body {
+      display: flex; flex-direction: column; justify-content: center; gap: 3px;
+      height: 100%; overflow: hidden;
+    }
+    .visual-diagram-node-title { font-size: 11px; line-height: 1.25; color: var(--text); }
+    .visual-diagram-node-text { font-size: 9px; line-height: 1.3; color: var(--muted); }
+    .visual-quiz { margin-top: 13px; display: flex; flex-direction: column; gap: 10px; }
+    .visual-quiz-question { font-size: 13px; line-height: 1.45; }
+    .visual-quiz-options { display: flex; flex-direction: column; gap: 6px; }
+    .visual-quiz-option {
+      text-align: left; background: rgba(var(--cyan-rgb), 0.05);
+      border: 1px solid var(--line); color: var(--text); padding: 8px 10px;
+      border-radius: 3px; cursor: pointer; font: inherit; font-size: 11px;
+      line-height: 1.4; transition: border-color 0.15s, background 0.15s;
+    }
+    .visual-quiz-option:hover:not(:disabled) { border-color: var(--cyan); }
+    .visual-quiz-option:disabled { cursor: default; }
+    .visual-quiz-option.ok {
+      border-color: #5cffb1; background: rgba(92, 255, 177, 0.11); color: #c8ffe5;
+    }
+    .visual-quiz-option.bad {
+      border-color: #ff4d6d; background: rgba(255, 77, 109, 0.10); color: #ffc5cf;
+    }
+    .visual-quiz-status { font-size: 10px; letter-spacing: 0.16em; min-height: 1em; }
+    .visual-quiz-status.ok { color: #5cffb1; }
+    .visual-quiz-status.bad { color: #ff8ea0; }
+    .visual-quiz-explanation {
+      margin-top: 7px; color: var(--muted); font-size: 11px;
+      line-height: 1.45; letter-spacing: 0.01em;
+    }
+    .visual-quiz-retry {
+      align-self: flex-start; background: transparent; border: 1px solid var(--line);
+      color: var(--cyan); padding: 5px 9px; border-radius: 3px; cursor: pointer;
+      font: inherit; font-size: 10px; letter-spacing: 0.12em;
+    }
+    .visual-quiz-retry:hover { border-color: var(--cyan); }
+    .visual-image { margin: 13px 0 0; }
+    .visual-image img {
+      display: block; width: 100%; height: auto; max-height: 340px;
+      object-fit: contain; border: 1px solid var(--line); border-radius: 3px;
+      background: rgba(0, 0, 0, 0.3);
+    }
+    .visual-image.failed {
+      border: 1px dashed var(--line); padding: 18px; text-align: center;
+    }
+    .visual-image-error { color: var(--muted); font-size: 10px; letter-spacing: 0.14em; }
+    .visual-credit { margin-top: 3px; color: rgba(116, 152, 168, 0.7); }
+    #toolActivity {
+      position: fixed; top: 78px; left: 50%; z-index: 19;
+      transform: translateX(-50%); display: none; align-items: center; gap: 8px;
+      padding: 7px 12px; border: 1px solid var(--line);
+      background: rgba(3, 12, 20, 0.88); border-radius: 3px;
+      color: var(--muted); font-size: 10px; letter-spacing: 0.12em;
+      pointer-events: none;
+    }
+    #toolActivity.show { display: flex; }
+    #toolActivity .tool-icon {
+      color: var(--cyan); font-size: 14px; line-height: 1; display: inline-block;
+    }
+    #toolActivity .tool-name { color: var(--text); }
+    #toolActivity.ok .tool-icon { color: #5cffb1; }
+    #toolActivity.failed { border-color: rgba(255, 77, 109, 0.5); }
+    #toolActivity.failed .tool-icon { color: #ff6f85; }
+    #toolActivity[data-category="input"] .tool-icon { animation: tool-blink 0.85s steps(2, end) infinite; }
+    #toolActivity[data-category="screen"] .tool-icon { animation: tool-scan 1.1s ease-in-out infinite; }
+    #toolActivity[data-category="files"] .tool-icon { animation: tool-swap 1.2s ease-in-out infinite; }
+    #toolActivity[data-category="shell"] .tool-icon { animation: tool-blink 0.5s steps(2, end) infinite; }
+    #toolActivity[data-category="search"] .tool-icon { animation: tool-orbit 1.4s linear infinite; }
+    #toolActivity[data-category="memory"] .tool-icon { animation: tool-pulse 1.1s ease-in-out infinite; }
+    #toolActivity[data-category="reminders"] .tool-icon { animation: tool-bell 1s ease-in-out infinite; }
+    #toolActivity[data-category="launch"] .tool-icon { animation: tool-rise 1.2s ease-out infinite; }
+    #toolActivity[data-category="visual"] .tool-icon { animation: tool-scan 1.4s ease-in-out infinite; }
+    #toolActivity.ok .tool-icon, #toolActivity.failed .tool-icon { animation: none; }
+    @keyframes tool-pulse {
+      0%, 100% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+    @keyframes tool-scan {
+      0%, 100% { transform: translateY(-1px); opacity: 0.6; }
+      50% { transform: translateY(2px); opacity: 1; }
+    }
+    @keyframes tool-blink { 50% { opacity: 0.18; } }
+    @keyframes tool-swap {
+      0%, 100% { transform: translateY(0); }
+      45% { transform: translateY(-2px); }
+      55% { transform: translateY(2px); }
+    }
+    @keyframes tool-orbit {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes tool-bell {
+      0%, 100% { transform: rotate(0deg); }
+      30% { transform: rotate(-12deg); }
+      60% { transform: rotate(12deg); }
+    }
+    @keyframes tool-rise {
+      0% { transform: translateY(2px); opacity: 0.5; }
+      70% { transform: translateY(-3px); opacity: 1; }
+      100% { transform: translateY(0); opacity: 0.8; }
+    }
+    #settingsPanel {
+      position: fixed; top: 74px; right: 22px; z-index: 60;
+      width: min(470px, 92vw); max-height: calc(100vh - 110px);
+      display: none; flex-direction: column;
+      border: 1px solid var(--line); background: rgba(10, 9, 0, 0.96);
+      border-radius: 8px; box-shadow: 0 0 48px rgba(var(--cyan-rgb), 0.16);
+      color: var(--text); font-size: 12px;
+    }
+    #settingsPanel.show { display: flex; }
+    .settings-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; border-bottom: 1px solid var(--line);
+      letter-spacing: 0.2em; font-size: 11px; color: var(--cyan);
+    }
+    .settings-head button {
+      background: transparent; border: 0; color: var(--muted);
+      font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px;
+    }
+    .settings-head button:hover { color: var(--text); }
+    .settings-scroll { overflow-y: auto; padding: 4px 14px 16px; }
+    .settings-section { padding: 13px 0; border-bottom: 1px solid rgba(var(--cyan-rgb), 0.10); }
+    .settings-section:last-child { border-bottom: 0; }
+    .settings-section h3 {
+      margin: 0 0 10px; font-size: 10px; letter-spacing: 0.18em;
+      color: var(--cyan); font-weight: 500;
+    }
+    .field {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 5px 0; color: var(--muted);
+    }
+    .field select, .field input[type="text"], .field input[type="number"],
+    .field input[type="password"] {
+      width: 52%; background: rgba(0, 0, 0, 0.32); border: 1px solid var(--line);
+      color: var(--text); padding: 6px 7px; border-radius: 3px; outline: 0;
+      font: inherit;
+    }
+    .field input[type="checkbox"] { accent-color: var(--cyan); width: 16px; height: 16px; }
+    #settingsPanel button {
+      background: rgba(var(--cyan-rgb), 0.10); border: 1px solid var(--line);
+      color: var(--cyan); padding: 6px 10px; border-radius: 3px; cursor: pointer;
+      letter-spacing: 0.10em; font: inherit; font-size: 11px;
+    }
+    #settingsPanel button:hover { border-color: var(--cyan); color: var(--text); }
+    #settingsPanel button:disabled { opacity: 0.45; cursor: default; }
+    .settings-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .settings-hint { color: var(--muted); font-size: 11px; line-height: 1.4; margin-top: 6px; }
+    .settings-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .settings-row select, .settings-row input {
+      flex: 1 1 120px; min-width: 0; background: rgba(0, 0, 0, 0.32);
+      border: 1px solid var(--line); color: var(--text); padding: 6px 7px;
+      border-radius: 3px; outline: 0; font: inherit;
+    }
+    .settings-key { text-align: center; padding: 26px 0 22px; border-bottom: 0; }
+    .settings-key-mark {
+      width: 58px; height: 58px; margin: 0 auto 14px;
+      display: grid; place-items: center; border-radius: 50%;
+      border: 1px solid var(--line); color: var(--accent); font-size: 22px;
+      box-shadow: 0 0 28px rgba(var(--cyan-rgb), 0.18);
+    }
+    .settings-key h2 {
+      margin: 0 0 6px; font-family: var(--display); font-size: 20px;
+      color: var(--fg); letter-spacing: -0.01em;
+    }
+    .settings-key p { margin: 0 0 18px; color: var(--mute); font-size: 12px; }
+    .settings-key form { display: flex; flex-direction: column; gap: 8px; }
+    .key-label {
+      text-align: left; font-size: 10px; letter-spacing: 0.16em;
+      text-transform: uppercase; color: var(--mute);
+    }
+    #authKey {
+      width: 100%; box-sizing: border-box; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45); border: 1px solid var(--line);
+      color: var(--fg); padding: 11px 16px; font: inherit; outline: 0;
+    }
+    #authKey:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--cyan-rgb), 0.12); }
+    .settings-key form button {
+      width: 100%; padding: 11px; border-radius: 999px;
+      background: var(--accent); color: #000000; border: 1px solid var(--accent);
+      font-weight: 700; font-size: 12px;
+    }
+    .settings-key form button:hover { background: var(--fg); border-color: var(--fg); color: #000000; }
+    .settings-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; max-height: 220px; overflow-y: auto; }
+    .settings-item {
+      border-left: 2px solid var(--line); padding: 6px 8px;
+      background: rgba(0, 0, 0, 0.20); color: var(--text);
+      font-size: 11px; line-height: 1.4; overflow-wrap: anywhere;
+    }
+    .settings-item small { display: block; color: var(--muted); letter-spacing: 0.05em; margin-top: 2px; }
+    .settings-item button { float: right; padding: 2px 6px; font-size: 10px; }
+    #btnRestoreHud {
+      position: fixed; left: 22px; bottom: 22px; z-index: 60; display: none;
+      background: rgba(3, 12, 20, 0.94); border: 1px solid var(--cyan);
+      color: var(--cyan); padding: 9px 13px; border-radius: 3px; cursor: pointer;
+      letter-spacing: 0.14em; font: inherit; font-size: 11px;
+    }
+    #onboarding {
+      position: fixed; inset: 0; z-index: 90; display: none;
+      place-items: center; padding: 20px;
+      background: rgba(1, 4, 8, 0.74); backdrop-filter: blur(4px);
+    }
+    #onboarding.show { display: grid; }
+    .onboarding-card {
+      width: min(560px, 94vw); max-height: calc(100vh - 40px); overflow-y: auto;
+      border: 1px solid rgba(var(--cyan-rgb), 0.34); border-radius: 5px;
+      background: rgba(3, 12, 20, 0.98); color: var(--text);
+      box-shadow: 0 0 80px rgba(var(--cyan-rgb), 0.16); padding: 18px 20px 16px;
+      scrollbar-width: thin;
+    }
+    .onboarding-head {
+      display: flex; justify-content: space-between; align-items: center;
+      color: var(--cyan); letter-spacing: 0.22em; font-size: 11px;
+    }
+    #onboarding .onboarding-head button {
+      background: transparent; border: 1px solid var(--line); color: var(--muted);
+      padding: 4px 8px; border-radius: 3px; font: inherit; font-size: 9px;
+      letter-spacing: 0.14em; cursor: pointer;
+    }
+    #onboarding .onboarding-head button:hover { color: var(--text); border-color: var(--cyan); }
+    .onboarding-dots { display: flex; gap: 6px; margin: 13px 0 16px; }
+    .onboarding-dots span {
+      height: 2px; flex: 1; background: rgba(var(--cyan-rgb), 0.16);
+      transition: background 0.2s;
+    }
+    .onboarding-dots span.done { background: rgba(var(--cyan-rgb), 0.55); }
+    .onboarding-dots span.active { background: var(--cyan); box-shadow: 0 0 10px var(--cyan-dim); }
+    .onboarding-step { display: none; }
+    .onboarding-step.active { display: block; animation: visual-in 0.2s ease-out; }
+    .onboarding-step h2 {
+      margin: 0 0 7px; font-size: 19px; letter-spacing: 0.12em; font-weight: 500;
+    }
+    .onboarding-step p {
+      margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5;
+    }
+    .onboarding-row { display: flex; gap: 8px; margin: 8px 0 10px; }
+    #onboarding button {
+      background: rgba(var(--cyan-rgb), 0.10); border: 1px solid var(--line);
+      color: var(--cyan); padding: 7px 11px; border-radius: 3px; cursor: pointer;
+      font: inherit; font-size: 10px; letter-spacing: 0.12em;
+    }
+    #onboarding button:hover { border-color: var(--cyan); color: var(--text); }
+    #onboarding button:disabled { opacity: 0.4; cursor: default; }
+    #btnOnboardNext {
+      background: var(--cyan); color: #06151b; border-color: var(--cyan);
+      min-width: 110px;
+    }
+    #btnOnboardNext:hover { color: #06151b; }
+    .onboarding-actions {
+      display: flex; justify-content: space-between; gap: 8px;
+      margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--line);
+    }
+    .onboarding-shortcuts {
+      list-style: none; margin: 0 0 10px; padding: 0;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .onboarding-shortcuts li {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 7px 9px; border-left: 2px solid var(--line);
+      background: rgba(var(--cyan-rgb), 0.04); font-size: 11px;
+    }
+    .onboarding-shortcuts span { color: var(--muted); font-size: 10px; }
+    kbd {
+      display: inline-block; padding: 2px 5px; margin-right: 2px;
+      border: 1px solid var(--line); border-radius: 2px; background: rgba(0, 0, 0, 0.3);
+      color: var(--cyan); font: inherit; font-size: 9px;
+    }
+    body.interface-hidden #app { opacity: 0; pointer-events: none; }
+    body.interface-hidden #hud,
+    body.interface-hidden #visualPanel,
+    body.interface-hidden #reminderPanel,
+    body.interface-hidden #settingsPanel,
+    body.interface-hidden #toasts,
+    body.interface-hidden #toolActivity,
+    body.interface-hidden #transcript { display: none; }
+    body.interface-hidden #btnRestoreHud { display: block; }
+    @media (max-width: 560px) {
+      #hud { padding-inline: 12px; }
+      #coreLine { display: none; }
+      .chip { padding: 6px 10px; }
+      #toasts { bottom: 260px; right: 12px; }
+      #transcript { right: 12px; bottom: 320px; max-height: 24vh; width: calc(100vw - 24px); }
+      body:has(#confirmCard.show) #transcript { bottom: 390px; }
+      #visualPanel { top: 62px; left: 12px; width: calc(100vw - 24px); max-height: 52vh; }
+      #settingsPanel { top: 62px; right: 12px; width: calc(100vw - 24px); max-height: calc(100vh - 90px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body { transition: none; }
+      .pick .mini { transition: none; }
+    }
+
+    /* ── UI feature map additions ─────────────────────────────────────── */
+    :root { --state-glow: var(--accent); }
+    body::before {
+      content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: radial-gradient(60% 45% at 50% 45%, color-mix(in srgb, var(--state-glow) 12%, transparent), transparent 72%);
+      transition: background 0.6s ease;
+    }
+    #app, #hud { position: fixed; z-index: 1; }
+    .brand { display: flex; align-items: center; gap: 8px; letter-spacing: 0.04em; }
+    .brand-mark { width: 24px; height: 24px; object-fit: contain; flex: none; }
+    .brand-word { font-family: var(--display); font-weight: 800; font-size: 19px; letter-spacing: -0.02em; text-transform: lowercase; color: var(--fg); }
+    .brand-slash { color: var(--mute); font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; }
+    .conn-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: #ff4d6d; flex: none;
+      box-shadow: 0 0 9px rgba(255, 77, 109, 0.7); cursor: pointer;
+    }
+    .conn-dot.online { background: #5cffb1; box-shadow: 0 0 10px rgba(92, 255, 177, 0.7); }
+    .conn-dot.retrying { animation: conn-pulse 0.8s ease-in-out infinite; }
+    @keyframes conn-pulse { 50% { opacity: 0.25; } }
+    .controls { align-items: center; }
+    .chip.icon {
+      display: inline-grid; place-items: center; padding: 0; width: 34px; height: 34px;
+      min-height: 34px; border-radius: 50%;
+    }
+    .chip.icon svg { width: 17px; height: 17px; display: block; }
+    .chip .badge {
+      position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px;
+      border-radius: 99px; background: var(--brand); color: #100c00;
+      font-family: var(--mono); font-size: 9px; line-height: 15px; text-align: center;
+    }
+    .icon-wrap { position: relative; display: inline-flex; }
+    .popover-wrap { position: relative; }
+    .account-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--fg);
+      font-family: var(--mono); font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .popover {
+      position: absolute; right: 0; top: calc(100% + 8px); z-index: 40;
+      min-width: 232px; padding: 10px; border: 1px solid var(--line); border-radius: 6px;
+      background: rgba(10, 9, 0, 0.97); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+      color: var(--text); font-size: 11px; pointer-events: auto;
+    }
+    .popover[hidden] { display: none; }
+    .popover h4 { margin: 2px 0 8px; color: var(--cyan); font-size: 10px; letter-spacing: 0.16em; }
+    .popover label { display: block; margin: 7px 0; color: var(--mute); }
+    .popover input {
+      display: block; width: 100%; margin-top: 3px; padding: 6px 7px; border-radius: 3px;
+      border: 1px solid var(--line); background: rgba(0, 0, 0, 0.35); color: var(--text); font: inherit;
+    }
+    .popover button {
+      width: 100%; margin-top: 6px; padding: 7px; border: 1px solid var(--line);
+      border-radius: 3px; background: rgba(var(--cyan-rgb), 0.08); color: var(--cyan);
+      cursor: pointer; font: inherit; font-size: 11px; text-align: left;
+    }
+    .popover button:hover { border-color: var(--cyan); }
+    .popover .popover-hint { color: var(--mute); font-size: 10px; line-height: 1.4; margin: 8px 0 0; }
+    .readout-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .stop-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; border: 1px solid rgba(255, 77, 109, 0.5);
+      background: rgba(255, 77, 109, 0.10); color: #ff9aab; cursor: pointer;
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; pointer-events: auto;
+    }
+    .stop-btn:hover { background: rgba(255, 77, 109, 0.22); }
+    .stop-btn i { width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+    .conn-banner {
+      margin-top: 9px; padding: 7px 10px; border-left: 2px solid #ff4d6d;
+      background: rgba(255, 77, 109, 0.10); color: #ffc5cf; font-size: 11px;
+      max-width: 360px; pointer-events: auto;
+    }
+    .conn-banner[hidden] { display: none; }
+    .caption-zone { width: 100%; display: grid; place-items: center; min-height: 3.4em; }
+    #caption { transition: opacity 1.1s ease; }
+    #caption.faded { opacity: 0.32; }
+    .quick-chips { display: flex; gap: 7px; flex-wrap: wrap; justify-content: center; pointer-events: auto; }
+    .quick-chips button {
+      padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line);
+      background: rgba(22, 20, 15, 0.7); color: var(--mute); cursor: pointer;
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+    }
+    .quick-chips button:hover { border-color: var(--accent); color: var(--fg); }
+    #answerZone {
+      display: none; width: min(620px, 100%); padding: 12px 14px;
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      border-left-width: 3px; border-radius: 6px;
+      background: rgba(10, 9, 0, 0.92); pointer-events: auto;
+    }
+    #answerZone.show { display: block; }
+    .draft-head {
+      display: flex; justify-content: space-between; color: var(--accent);
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; margin-bottom: 7px;
+    }
+    #draftText { font-size: 12px; line-height: 1.5; white-space: pre-wrap; max-height: 7em; overflow-y: auto; }
+    #draftEdit {
+      width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--accent);
+      border-radius: 3px; background: rgba(0, 0, 0, 0.4); color: var(--text);
+      padding: 8px; font: inherit; font-size: 12px;
+    }
+    #draftEdit[hidden] { display: none; }
+    .draft-actions { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
+    .draft-actions button {
+      padding: 6px 13px; border-radius: 3px; border: 1px solid var(--line);
+      background: transparent; color: var(--muted); cursor: pointer;
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.09em;
+    }
+    .draft-actions #btnDraftSend { background: var(--accent); color: #0c0b09; border-color: var(--accent); }
+    .draft-actions button:hover { border-color: var(--accent); }
+    .who { display: none; }
+    #picker:hover + .who, .who:hover {
+      display: grid; position: static; z-index: auto; max-width: none; padding: 6px 10px;
+      background: rgba(10, 9, 0, 0.8); border-left: 2px solid var(--accent);
+    }
+    #buddyName { font-size: 16px; }
+    #buddyKn { font-size: 12px; }
+    #buddyRole { font-size: 11px; }
+    #transcript {
+      top: 0; right: 0; bottom: 0; z-index: 28; width: min(380px, 92vw);
+      max-height: none; height: 100vh; border: 0; border-left: 1px solid var(--line);
+      border-radius: 0; background: rgba(4, 7, 9, 0.97);
+      transform: translateX(102%); transition: transform 0.28s ease;
+    }
+    #transcript.show { transform: translateX(0); }
+    body:has(#confirmCard.show) #transcript { bottom: 0; }
+    .transcript-head { display: flex; align-items: center; justify-content: space-between; }
+    .transcript-head button {
+      background: transparent; border: 0; color: var(--muted); cursor: pointer;
+      font: inherit; font-size: 11px; letter-spacing: 0.1em;
+    }
+    .transcript-head button:hover { color: var(--fg); }
+    .transcript-line { display: grid; grid-template-columns: auto 1fr auto; gap: 7px; align-items: start; }
+    .transcript-copy {
+      background: transparent; border: 1px solid var(--line); border-radius: 2px;
+      color: var(--mute); font: inherit; font-family: var(--mono); font-size: 8px;
+      padding: 1px 4px; cursor: pointer; opacity: 0; transition: opacity 0.15s;
+    }
+    .transcript-line:hover .transcript-copy { opacity: 1; }
+    #transcriptLines { flex: 1; }
+    #settingsPanel .settings-scroll { display: flex; flex-direction: column; }
+    .settings-section .field label { flex: 1; }
+    .field-range { display: flex; flex-direction: column; gap: 3px; width: 52%; }
+    .field-range .range-line { display: flex; align-items: center; gap: 8px; }
+    .field-range input[type="range"] { flex: 1; accent-color: var(--cyan); }
+    .range-value { font-family: var(--mono); font-size: 10px; color: var(--cyan); min-width: 32px; text-align: right; }
+    .settings-note {
+      margin: 4px 0; padding: 8px 10px; border-left: 2px solid var(--line);
+      color: var(--muted); font-size: 11px; line-height: 1.5;
+    }
+    .settings-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+    #usageHistory { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+    .usage-row { display: grid; grid-template-columns: 44px 1fr 28px; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; color: var(--mute); }
+    .usage-track { height: 6px; border-radius: 3px; background: rgba(var(--cyan-rgb), 0.10); overflow: hidden; }
+    .usage-track i { display: block; height: 100%; background: var(--cyan); }
+    .usage-row b { color: var(--cyan); text-align: right; }
+    .onboarding-buddies { display: flex; gap: 9px; flex-wrap: wrap; margin: 10px 0; }
+    .onboarding-buddies button {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      width: 78px; padding: 8px 4px; background: rgba(var(--cyan-rgb), 0.05);
+      border: 1px solid var(--line); border-radius: 6px; color: var(--muted);
+    }
+    .onboarding-buddies button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+    .onboarding-buddies svg { width: 42px; height: 42px; }
+    body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+      animation-duration: 0.01ms !important; transition-duration: 0.01ms !important;
+    }
+    body.low-power #toolActivity .tool-icon { animation: none !important; }
+    #splash {
+      position: fixed; inset: 0; z-index: 120; display: grid; place-items: center;
+      background: radial-gradient(50% 40% at 50% 50%, #0d1118, #050607 70%);
+      pointer-events: none; transition: opacity 0.4s ease;
+    }
+    #splash .galaxy { position: relative; width: 1px; height: 1px; }
+    #splash i {
+      position: absolute; left: 0; top: 0; width: 4px; height: 4px; border-radius: 50%;
+      background: var(--brand); box-shadow: 0 0 8px var(--brand);
+      animation: galaxy-in 0.9s cubic-bezier(.2,.8,.2,1) forwards;
+      animation-delay: var(--delay, 0s); opacity: 0;
+    }
+    #splash .mark {
+      position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%;
+      border: 1px solid var(--brand); box-shadow: 0 0 26px rgba(255, 214, 10, 0.4);
+      opacity: 0; animation: galaxy-mark 0.5s ease 0.65s forwards;
+    }
+    #splash.done { opacity: 0; }
+    @keyframes galaxy-in {
+      0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); }
+      70% { opacity: 1; }
+      100% { opacity: 0.65; transform: translate(0, 0) scale(1); }
+    }
+    @keyframes galaxy-mark { to { opacity: 1; transform: scale(1.04); } }
+    #sparkles { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+    .sparkle-burst { position: absolute; width: 1px; height: 1px; }
+    .sparkle-burst i {
+      position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--brand);
+      box-shadow: 0 0 7px var(--brand); animation: sparkle-out 0.9s ease-out forwards;
+    }
+    @keyframes sparkle-out {
+      0% { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(0.2); }
+    }
+    @media (max-width: 720px) {
+      .brand-slash { display: none; }
+      .who, #picker:hover + .who { display: none !important; }
+      #settingsPanel {
+        top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-height: 82vh;
+        border-radius: 14px 14px 0 0; transform: translateY(102%);
+        transition: transform 0.3s ease;
+      }
+      #settingsPanel.show { transform: translateY(0); }
+      .popover { right: auto; left: 50%; transform: translateX(-50%); }
+      #answerZone { padding: 10px; }
+      .quick-chips { gap: 5px; }
+      .quick-chips button { padding: 5px 10px; }
+    }
+  </style>
+  <link rel="stylesheet" href="/assets/design-ui.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="app" aria-label="Your SAKKATH interface"></main>
+  <div id="hud">
+    <div class="ds">
+    <header class="bar">
+  <div class="left">
+    <a class="brand" href="#" aria-label="Sakkath home"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj48Y2lyY2xlIGN4PSIxMjQuOSIgY3k9IjExNC42IiByPSI0LjgiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMjAuOCIgY3k9IjExNS45IiByPSIzLjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMjAuOCIgY3k9IjExNi4xIiByPSI0LjIiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMjIuNCIgY3k9IjExOS45IiByPSIzLjMiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMjEuOCIgY3k9IjExOS4xIiByPSI0LjUiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTkuOCIgY3k9IjEyMS4yIiByPSI0LjUiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTkuNiIgY3k9IjEyNi41IiByPSI0LjIiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTguNiIgY3k9IjEyNC42IiByPSI0LjciIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTUuOCIgY3k9IjEyOC42IiByPSI0LjkiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTcuMSIgY3k9IjEzMC41IiByPSIzLjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTUuNCIgY3k9IjEzMS43IiByPSI0LjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTQuMiIgY3k9IjEyOS4yIiByPSI0LjciIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTQuNyIgY3k9IjEzMi41IiByPSIzLjEiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTIuMCIgY3k9IjEzNS45IiByPSI0LjkiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTEuMiIgY3k9IjEzMy42IiByPSIzLjEiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMDkuOCIgY3k9IjEzOC4zIiByPSI0LjkiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMDcuNCIgY3k9IjEzOS40IiByPSIzLjciIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMDYuMyIgY3k9IjEzNy4xIiByPSI0LjYiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMDMuNCIgY3k9IjEzOS40IiByPSI0LjUiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMDEuMSIgY3k9IjE0Mi4zIiByPSI0LjAiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMDEuNCIgY3k9IjE0Mi43IiByPSIyLjkiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMDIuNSIgY3k9IjE0My44IiByPSI0LjMiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI5OC40IiBjeT0iMTQwLjIiIHI9IjMuMiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijk2LjIiIGN5PSIxNDQuNyIgcj0iMy40IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iOTIuMSIgY3k9IjE0NS4zIiByPSIzLjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI4OC4wIiBjeT0iMTQ1LjkiIHI9IjIuNSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijg5LjkiIGN5PSIxNDQuOCIgcj0iMi42IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iODcuOSIgY3k9IjE0NC4yIiByPSIzLjYiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI4My4zIiBjeT0iMTQ2LjUiIHI9IjMuNyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijg2LjYiIGN5PSIxNDIuMSIgcj0iMy4wIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iODEuMSIgY3k9IjE0MS42IiByPSIzLjkiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI4Mi4yIiBjeT0iMTQ3LjMiIHI9IjIuOCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijc0LjEiIGN5PSIxNDIuNiIgcj0iMi43IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNjkuOSIgY3k9IjE0NC4xIiByPSIyLjkiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI2OC44IiBjeT0iMTQ0LjYiIHI9IjQuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjcyLjQiIGN5PSIxNDMuOSIgcj0iMy42IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNzIuNCIgY3k9IjE0Mi41IiByPSIyLjMiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI2OS4yIiBjeT0iMTQxLjgiIHI9IjIuNyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjYyLjUiIGN5PSIxNDIuOCIgcj0iMi43IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNjYuMiIgY3k9IjE0My4yIiByPSIzLjciIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI2MS44IiBjeT0iMTM1LjgiIHI9IjIuOSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjU2LjQiIGN5PSIxMzUuMiIgcj0iMi4wIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNTYuOCIgY3k9IjEzMi42IiByPSIzLjUiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI1NS42IiBjeT0iMTM1LjciIHI9IjIuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjUzLjkiIGN5PSIxMzguNiIgcj0iMi44IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNTAuOSIgY3k9IjEzNi4wIiByPSIyLjAiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI0OC41IiBjeT0iMTMwLjIiIHI9IjMuNiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjQ1LjUiIGN5PSIxMjkuMiIgcj0iMy4zIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNDkuNyIgY3k9IjEyNi44IiByPSIzLjYiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI0My4yIiBjeT0iMTI4LjkiIHI9IjIuNCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjM5LjYiIGN5PSIxMjUuNCIgcj0iMy41IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMzkuNyIgY3k9IjEyNS44IiByPSIyLjkiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIzOS42IiBjeT0iMTIwLjQiIHI9IjIuMiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjM2LjYiIGN5PSIxMTguMSIgcj0iMy40IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMzkuOCIgY3k9IjExNi4xIiByPSIyLjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIzNS41IiBjeT0iMTA5LjYiIHI9IjIuMyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjMwLjIiIGN5PSIxMTMuMiIgcj0iMy4zIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMzUuMyIgY3k9IjExMi4wIiByPSIyLjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIyNy41IiBjeT0iMTA3LjYiIHI9IjMuMyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjI2LjYiIGN5PSIxMDEuOCIgcj0iMi4wIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMzMuMiIgY3k9IjkwLjAiIHI9IjIuOSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjI1LjMiIGN5PSI4OS44IiByPSIzLjEiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIyNy41IiBjeT0iODguNCIgcj0iMi41IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMzAuOCIgY3k9IjgzLjgiIHI9IjIuOCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjI3LjEiIGN5PSI3Ni4zIiByPSIyLjIiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIzNS4xIiBjeT0iNTcuMyIgcj0iMi4zIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMjQuNiIgY3k9IjY0LjMiIHI9IjIuMSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjMzLjEiIGN5PSI2MS45IiByPSIyLjUiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIzNS43IiBjeT0iNTAuMSIgcj0iMi4zIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMzYuNyIgY3k9IjUxLjgiIHI9IjIuMiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjM5LjAiIGN5PSI0Mi40IiByPSIyLjAiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIzNy45IiBjeT0iNDUuMSIgcj0iMi4wIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMzkuNyIgY3k9IjMwLjIiIHI9IjIuMSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjQ2LjAiIGN5PSIyMi45IiByPSIyLjIiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI3NS45IiBjeT0iODUuNCIgcj0iNS4yIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNzUuOCIgY3k9Ijg0LjgiIHI9IjQuMyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijc3LjgiIGN5PSI4Mi41IiByPSIzLjMiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI3OC4wIiBjeT0iODAuMCIgcj0iNS4xIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNzkuNiIgY3k9IjgwLjQiIHI9IjMuNiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjgxLjIiIGN5PSI3Ni40IiByPSIzLjUiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI3OC42IiBjeT0iNzQuNyIgcj0iNC45IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iODAuMyIgY3k9Ijc2LjAiIHI9IjMuNyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjgwLjYiIGN5PSI3MC45IiByPSI1LjAiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI4MS40IiBjeT0iNzIuNSIgcj0iMi4zIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iODIuNiIgY3k9IjY5LjgiIHI9IjIuMyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjgzLjMiIGN5PSI2Ny44IiByPSIzLjAiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI4Ni40IiBjeT0iNzAuMSIgcj0iMi41IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iOTAuNCIgY3k9IjY3LjMiIHI9IjQuNSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijg4LjgiIGN5PSI2Mi42IiByPSIzLjAiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI4OS4yIiBjeT0iNjIuOCIgcj0iNC45IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iOTAuNiIgY3k9IjYzLjEiIHI9IjQuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjkzLjgiIGN5PSI2My4yIiByPSI0LjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI5Ni45IiBjeT0iNTkuNSIgcj0iMy42IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iOTYuOCIgY3k9IjYxLjYiIHI9IjIuNyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEwMS41IiBjeT0iNTguNCIgcj0iMi43IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTAyLjMiIGN5PSI2MC40IiByPSIyLjYiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMDMuNSIgY3k9IjU0LjUiIHI9IjIuNyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEwMy40IiBjeT0iNTUuOSIgcj0iMi41IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTEwLjAiIGN5PSI1OC4xIiByPSIzLjciIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMDQuNSIgY3k9IjUzLjgiIHI9IjMuNCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEwNy42IiBjeT0iNTcuNiIgcj0iNC4xIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTE0LjgiIGN5PSI1Ni41IiByPSIzLjkiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTEuNSIgY3k9IjU0LjEiIHI9IjIuMyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjExNC45IiBjeT0iNTYuOCIgcj0iMy44IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTIwLjUiIGN5PSI1Ni40IiByPSIzLjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMTkuMyIgY3k9IjU2LjEiIHI9IjMuNCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEyNC4zIiBjeT0iNTMuNyIgcj0iMy4wIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTI3LjQiIGN5PSI1Ni4yIiByPSIzLjMiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMjkuNSIgY3k9IjUzLjkiIHI9IjMuNyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzNS4yIiBjeT0iNTYuMiIgcj0iMy45IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTM2LjQiIGN5PSI2MS41IiByPSIyLjgiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMzMuNCIgY3k9IjYwLjAiIHI9IjIuNiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzNi45IiBjeT0iNjIuNSIgcj0iMi4yIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTM5LjkiIGN5PSI1OC40IiByPSIzLjUiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxNDEuNSIgY3k9IjU5LjIiIHI9IjMuNyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjE0NC44IiBjeT0iNjMuOCIgcj0iMi40IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTQ2LjAiIGN5PSI2OS4yIiByPSIzLjEiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxNDguMSIgY3k9IjYwLjQiIHI9IjMuNiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjE0NS4zIiBjeT0iNjcuMCIgcj0iMy4zIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTU1LjMiIGN5PSI3MC41IiByPSIyLjgiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxNTQuMiIgY3k9Ijc1LjQiIHI9IjMuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjE1Ni41IiBjeT0iNzQuNCIgcj0iMi40IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTU4LjAiIGN5PSI3OC41IiByPSIyLjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxNTcuNiIgY3k9IjgwLjAiIHI9IjIuMyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjE2MC4yIiBjeT0iNzUuMiIgcj0iMy4xIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTYxLjkiIGN5PSI4MC44IiByPSIyLjIiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxNjAuMCIgY3k9Ijg3LjAiIHI9IjIuOCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjE2NC45IiBjeT0iODguMyIgcj0iMy4yIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTY5LjYiIGN5PSI5MC45IiByPSIzLjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxNjYuMiIgY3k9Ijk0LjMiIHI9IjMuMSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjE3MS41IiBjeT0iOTcuNyIgcj0iMy4xIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTY5LjUiIGN5PSIxMDEuOSIgcj0iMi44IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTY5LjMiIGN5PSIxMDYuMyIgcj0iMi40IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTcwLjIiIGN5PSIxMTguMCIgcj0iMi41IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTczLjYiIGN5PSIxMTYuNSIgcj0iMi42IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTcwLjMiIGN5PSIxMjEuMSIgcj0iMi42IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTczLjUiIGN5PSIxMjcuMSIgcj0iMi45IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTY2LjIiIGN5PSIxMzEuOSIgcj0iMi43IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTcwLjMiIGN5PSIxMjkuOCIgcj0iMi41IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTY5LjEiIGN5PSIxMzQuOCIgcj0iMi44IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTcyLjEiIGN5PSIxNDAuMiIgcj0iMi41IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTc1LjUiIGN5PSIxNDAuMiIgcj0iMi40IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTY2LjkiIGN5PSIxNTMuNiIgcj0iMi4yIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTY0LjUiIGN5PSIxNDguNiIgcj0iMi4wIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTYzLjEiIGN5PSIxNTcuNiIgcj0iMi4yIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTU5LjIiIGN5PSIxNTIuNyIgcj0iMi4xIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTY2LjQiIGN5PSIxNjIuNCIgcj0iMi4xIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTQwLjgiIGN5PSIxNzMuNSIgcj0iMi4yIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iODMuOCIgY3k9IjEyMC43IiByPSIyLjgiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI3OS4wIiBjeT0iMTE4LjMiIHI9IjMuNCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijc0LjQiIGN5PSIxMTkuMyIgcj0iMi43IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNjkuNiIgY3k9IjExMi43IiByPSIzLjQiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI2Ny4xIiBjeT0iMTEwLjciIHI9IjMuMSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjY4LjUiIGN5PSIxMDguNyIgcj0iMy40IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNjMuOSIgY3k9IjEwNy41IiByPSIyLjIiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI2MS45IiBjeT0iMTAzLjkiIHI9IjMuMiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjYxLjIiIGN5PSIxMDIuOSIgcj0iMi42IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNjEuNiIgY3k9Ijk4LjIiIHI9IjIuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjU5LjkiIGN5PSI5NC4yIiByPSIzLjAiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI2Mi4wIiBjeT0iOTMuMCIgcj0iMi4xIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNjEuNCIgY3k9Ijg2LjAiIHI9IjIuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjU3LjQiIGN5PSI4NS41IiByPSIyLjgiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI2MC42IiBjeT0iODUuMCIgcj0iMi4xIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNTguMiIgY3k9Ijc3LjQiIHI9IjIuOCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjcxLjQiIGN5PSI2My44IiByPSIyLjMiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI2OS41IiBjeT0iNTcuMSIgcj0iMi41IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNzguMiIgY3k9IjU0LjUiIHI9IjIuMSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjExNS4xIiBjeT0iNzYuNSIgcj0iMy40IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTE3LjgiIGN5PSI3Ny4zIiByPSIzLjYiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMjIuMCIgY3k9IjgwLjMiIHI9IjIuMyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEyNC4yIiBjeT0iODMuNyIgcj0iMy4wIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTI2LjQiIGN5PSI4MC4zIiByPSIzLjUiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMjYuOCIgY3k9Ijg0LjciIHI9IjMuMSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzMi4zIiBjeT0iODguMSIgcj0iMi42IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTMyLjkiIGN5PSI5Mi40IiByPSIyLjgiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMzQuNSIgY3k9IjkyLjciIHI9IjIuMiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzNS45IiBjeT0iOTcuMSIgcj0iMi4yIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTM2LjIiIGN5PSI5OS41IiByPSIyLjEiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSIxMzguNiIgY3k9Ijk3LjciIHI9IjIuOCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzOS41IiBjeT0iMTA0LjkiIHI9IjIuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzNy4xIiBjeT0iMTA4LjkiIHI9IjIuNCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzOS41IiBjeT0iMTEyLjQiIHI9IjIuOCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjE0MS4yIiBjeT0iMTE3LjgiIHI9IjMuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzOC4xIiBjeT0iMTE5LjIiIHI9IjIuNiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzOS40IiBjeT0iMTI0LjciIHI9IjIuNiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEzNC40IiBjeT0iMTMyLjMiIHI9IjIuMyIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEyMy45IiBjeT0iMTQ0LjciIHI9IjIuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEyNS4xIiBjeT0iMTQ3LjAiIHI9IjIuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEyMC40IiBjeT0iMTQ3LjgiIHI9IjIuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjExNS4wIiBjeT0iMTU0LjciIHI9IjIuMSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEwMi4xIiBjeT0iMTU3LjQiIHI9IjIuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijc1LjAiIGN5PSI4Ny4zIiByPSIyLjYiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI3NS44IiBjeT0iOTAuMCIgcj0iMi43IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iNzkuOSIgY3k9Ijg1LjgiIHI9IjIuOCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjgwLjciIGN5PSI4OC40IiByPSIyLjkiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI4MS4zIiBjeT0iOTEuNSIgcj0iMy4wIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iODAuNyIgY3k9Ijk3LjAiIHI9IjMuMSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjgzLjIiIGN5PSI5Ni4yIiByPSIzLjIiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI4OC4yIiBjeT0iOTAuMCIgcj0iMy4zIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iODUuNiIgY3k9Ijk5LjciIHI9IjMuNSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijg4LjMiIGN5PSI5OC41IiByPSIzLjYiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI5MS45IiBjeT0iOTUuMyIgcj0iMy43IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iOTEuMCIgY3k9IjEwMS40IiByPSIzLjgiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI5NS4zIiBjeT0iOTYuOSIgcj0iMy45IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iOTUuOSIgY3k9Ijk5LjkiIHI9IjQuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9Ijk5LjIiIGN5PSI5Ny4zIiByPSI0LjEiIGZpbGw9IiNGRkQ2MEEiLz48Y2lyY2xlIGN4PSI5OC42IiBjeT0iMTAyLjgiIHI9IjQuMiIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEwMS40IiBjeT0iMTAxLjQiIHI9IjQuMSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEwMi41IiBjeT0iMTAzLjQiIHI9IjQuMCIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEwNS41IiBjeT0iMTAxLjYiIHI9IjMuOSIgZmlsbD0iI0ZGRDYwQSIvPjxjaXJjbGUgY3g9IjEwOC42IiBjeT0iOTkuMyIgcj0iMy44IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTA5LjMiIGN5PSIxMDIuMiIgcj0iMy43IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTEwLjEiIGN5PSIxMDQuOCIgcj0iMy42IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTE0LjQiIGN5PSIxMDAuMyIgcj0iMy41IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTE1LjIiIGN5PSIxMDIuOCIgcj0iMy4zIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTE1LjUiIGN5PSIxMDYuNCIgcj0iMy4yIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTE0LjMiIGN5PSIxMTMuNCIgcj0iMy4xIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTE3LjMiIGN5PSIxMTEuMyIgcj0iMy4wIiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTIxLjMiIGN5PSIxMDcuNCIgcj0iMi45IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTIyLjMiIGN5PSIxMDkuNyIgcj0iMi44IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTI1LjEiIGN5PSIxMDguMSIgcj0iMi43IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTI0LjgiIGN5PSIxMTMuMCIgcj0iMi42IiBmaWxsPSIjRkZENjBBIi8+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSIxMSIgZmlsbD0iI0ZGRDYwQSIvPjwvc3ZnPg=="><span>sakkath</span></a>
+  </div>
+  <div class="right">
+    <button class="ib" id="btnVoice" type="button" aria-pressed="false" aria-label="Microphone" title="Microphone (hold Space)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg>
+    </button>
+    <button class="ib hide-s" id="btnCam" type="button" aria-pressed="false" aria-label="Camera and hand tracking" title="Camera and hand tracking">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/><path class="slash" d="M4 4l16 16"/></svg>
+    </button>
+    <button class="ib" id="btnSettings" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+    </button>
+    <button class="avatar" id="btnAccount" type="button" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false" title="Account"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj48Y2lyY2xlIGN4PSI0MS4yIiBjeT0iNjkuMCIgcj0iMS40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMzUuMCIgY3k9IjEwNC4yIiByPSIxLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDkuNiIgY3k9IjE4NC43IiByPSIxLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4Ny44IiBjeT0iMTU3LjYiIHI9IjEuMyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjExNS4wIiBjeT0iMTY0LjYiIHI9IjEuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEyNS4wIiBjeT0iNDQuOSIgcj0iMC45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTMwLjEiIGN5PSI1NC4zIiByPSIxLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxNzMuMyIgY3k9Ijg5LjEiIHI9IjEuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjUyLjYiIGN5PSIxNTMuMiIgcj0iMS4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTQ2LjAiIGN5PSI3Ni4zIiByPSIxLjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI0NS42IiBjeT0iMzQuNSIgcj0iMC45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTguMyIgY3k9IjEwNC45IiByPSIxLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxNjMuNyIgY3k9IjU3LjAiIHI9IjEuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjE0MC4wIiBjeT0iNjYuNiIgcj0iMS4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNDYuMiIgY3k9IjEzOS4zIiByPSIxLjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIzNC4wIiBjeT0iMTA5LjQiIHI9IjEuMiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjE1MS44IiBjeT0iMTQ2LjYiIHI9IjAuOCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEwNy44IiBjeT0iMTY1LjEiIHI9IjEuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEyNi42IiBjeT0iMTE2LjYiIHI9IjEuNCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjY4LjIiIGN5PSIxMDkuOCIgcj0iMS41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTIxLjkiIGN5PSI3Ni4zIiByPSIxLjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI1MC45IiBjeT0iMTQ1LjgiIHI9IjEuMSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjYyLjIiIGN5PSI5OC4xIiByPSIxLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDYuNCIgY3k9IjQxLjgiIHI9IjEuMCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijg3LjMiIGN5PSIxNDYuNCIgcj0iMS4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMjMuOCIgY3k9IjE0MC44IiByPSIwLjgiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjQuOSIgY3k9IjExNC42IiByPSI0LjgiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjAuOCIgY3k9IjExNS45IiByPSIzLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjAuOCIgY3k9IjExNi4xIiByPSI0LjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjIuNCIgY3k9IjExOS45IiByPSIzLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjEuOCIgY3k9IjExOS4xIiByPSI0LjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTkuOCIgY3k9IjEyMS4yIiByPSI0LjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTkuNiIgY3k9IjEyNi41IiByPSI0LjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTguNiIgY3k9IjEyNC42IiByPSI0LjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTUuOCIgY3k9IjEyOC42IiByPSI0LjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTcuMSIgY3k9IjEzMC41IiByPSIzLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTUuNCIgY3k9IjEzMS43IiByPSI0LjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTQuMiIgY3k9IjEyOS4yIiByPSI0LjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTQuNyIgY3k9IjEzMi41IiByPSIzLjEiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTIuMCIgY3k9IjEzNS45IiByPSI0LjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTEuMiIgY3k9IjEzMy42IiByPSIzLjEiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDkuOCIgY3k9IjEzOC4zIiByPSI0LjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDcuNCIgY3k9IjEzOS40IiByPSIzLjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDYuMyIgY3k9IjEzNy4xIiByPSI0LjYiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDMuNCIgY3k9IjEzOS40IiByPSI0LjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDEuMSIgY3k9IjE0Mi4zIiByPSI0LjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDEuNCIgY3k9IjE0Mi43IiByPSIyLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDIuNSIgY3k9IjE0My44IiByPSI0LjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI5OC40IiBjeT0iMTQwLjIiIHI9IjMuMiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijk2LjIiIGN5PSIxNDQuNyIgcj0iMy40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iOTIuMSIgY3k9IjE0NS4zIiByPSIzLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4OC4wIiBjeT0iMTQ1LjkiIHI9IjIuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijg5LjkiIGN5PSIxNDQuOCIgcj0iMi42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODcuOSIgY3k9IjE0NC4yIiByPSIzLjYiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4My4zIiBjeT0iMTQ2LjUiIHI9IjMuNyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijg2LjYiIGN5PSIxNDIuMSIgcj0iMy4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODEuMSIgY3k9IjE0MS42IiByPSIzLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4Mi4yIiBjeT0iMTQ3LjMiIHI9IjIuOCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijc0LjEiIGN5PSIxNDIuNiIgcj0iMi43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNjkuOSIgY3k9IjE0NC4xIiByPSIyLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI2OC44IiBjeT0iMTQ0LjYiIHI9IjQuMCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjcyLjQiIGN5PSIxNDMuOSIgcj0iMy42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNzIuNCIgY3k9IjE0Mi41IiByPSIyLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI2OS4yIiBjeT0iMTQxLjgiIHI9IjIuNyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjYyLjUiIGN5PSIxNDIuOCIgcj0iMi43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNjYuMiIgY3k9IjE0My4yIiByPSIzLjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI2MS44IiBjeT0iMTM1LjgiIHI9IjIuOSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjU2LjQiIGN5PSIxMzUuMiIgcj0iMi4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNTYuOCIgY3k9IjEzMi42IiByPSIzLjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI1NS42IiBjeT0iMTM1LjciIHI9IjIuMCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjUzLjkiIGN5PSIxMzguNiIgcj0iMi44IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNTAuOSIgY3k9IjEzNi4wIiByPSIyLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI0OC41IiBjeT0iMTMwLjIiIHI9IjMuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjQ1LjUiIGN5PSIxMjkuMiIgcj0iMy4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNDkuNyIgY3k9IjEyNi44IiByPSIzLjYiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI0My4yIiBjeT0iMTI4LjkiIHI9IjIuNCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjM5LjYiIGN5PSIxMjUuNCIgcj0iMy41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMzkuNyIgY3k9IjEyNS44IiByPSIyLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIzOS42IiBjeT0iMTIwLjQiIHI9IjIuMiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjM2LjYiIGN5PSIxMTguMSIgcj0iMy40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMzkuOCIgY3k9IjExNi4xIiByPSIyLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIzNS41IiBjeT0iMTA5LjYiIHI9IjIuMyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjMwLjIiIGN5PSIxMTMuMiIgcj0iMy4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMzUuMyIgY3k9IjExMi4wIiByPSIyLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIyNy41IiBjeT0iMTA3LjYiIHI9IjMuMyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjMxLjkiIGN5PSIxMDguMSIgcj0iMS41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMjguNyIgY3k9IjEwMy45IiByPSIxLjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIyNi42IiBjeT0iMTAxLjgiIHI9IjIuMCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjM0LjEiIGN5PSI5OC42IiByPSIxLjYiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIzMy4yIiBjeT0iOTAuMCIgcj0iMi45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMjQuMSIgY3k9Ijg5LjgiIHI9IjEuOSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjI1LjMiIGN5PSI4OS44IiByPSIzLjEiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIyNy41IiBjeT0iODguNCIgcj0iMi41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMzAuOCIgY3k9IjgzLjgiIHI9IjIuOCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjI3LjEiIGN5PSI3Ni4zIiByPSIyLjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIzMC45IiBjeT0iNzguMyIgcj0iMS43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMjkuMCIgY3k9IjY5LjAiIHI9IjEuNyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjMzLjQiIGN5PSI2OS43IiByPSIxLjYiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIyNC4zIiBjeT0iNjQuNiIgcj0iMS43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMjYuOSIgY3k9IjY2LjMiIHI9IjEuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjM1LjEiIGN5PSI1Ny4zIiByPSIyLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIyNC42IiBjeT0iNjQuMyIgcj0iMi4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMzMuMSIgY3k9IjYxLjkiIHI9IjIuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjM1LjciIGN5PSI1MC4xIiByPSIyLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIzMC4wIiBjeT0iNTQuOSIgcj0iMS40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMzYuNyIgY3k9IjUxLjgiIHI9IjIuMiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjM5LjAiIGN5PSI0Mi40IiByPSIyLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIzNy45IiBjeT0iNDUuMSIgcj0iMi4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMzYuNyIgY3k9IjM2LjUiIHI9IjEuOCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjQyLjQiIGN5PSIzMy42IiByPSIxLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI0MS41IiBjeT0iMzkuOSIgcj0iMS4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMzkuNyIgY3k9IjMwLjIiIHI9IjIuMSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjQ2LjAiIGN5PSIyMi45IiByPSIyLjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI1NS4wIiBjeT0iMjQuMiIgcj0iMS42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNTEuMSIgY3k9IjI4LjYiIHI9IjEuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjU1LjQiIGN5PSIyNi4wIiByPSIxLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI3NS45IiBjeT0iODUuNCIgcj0iNS4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNzUuOCIgY3k9Ijg0LjgiIHI9IjQuMyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijc3LjgiIGN5PSI4Mi41IiByPSIzLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI3OC4wIiBjeT0iODAuMCIgcj0iNS4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNzkuNiIgY3k9IjgwLjQiIHI9IjMuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjgxLjIiIGN5PSI3Ni40IiByPSIzLjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI3OC42IiBjeT0iNzQuNyIgcj0iNC45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODAuMyIgY3k9Ijc2LjAiIHI9IjMuNyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjgwLjYiIGN5PSI3MC45IiByPSI1LjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4MS40IiBjeT0iNzIuNSIgcj0iMi4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODIuNiIgY3k9IjY5LjgiIHI9IjIuMyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjgzLjMiIGN5PSI2Ny44IiByPSIzLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4Ni40IiBjeT0iNzAuMSIgcj0iMi41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iOTAuNCIgY3k9IjY3LjMiIHI9IjQuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijg4LjgiIGN5PSI2Mi42IiByPSIzLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4OS4yIiBjeT0iNjIuOCIgcj0iNC45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iOTAuNiIgY3k9IjYzLjEiIHI9IjQuMCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjkzLjgiIGN5PSI2My4yIiByPSI0LjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI5Ni45IiBjeT0iNTkuNSIgcj0iMy42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iOTYuOCIgY3k9IjYxLjYiIHI9IjIuNyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEwMS41IiBjeT0iNTguNCIgcj0iMi43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTAyLjMiIGN5PSI2MC40IiByPSIyLjYiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDMuNSIgY3k9IjU0LjUiIHI9IjIuNyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEwMy40IiBjeT0iNTUuOSIgcj0iMi41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTEwLjAiIGN5PSI1OC4xIiByPSIzLjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDQuNSIgY3k9IjUzLjgiIHI9IjMuNCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEwNy42IiBjeT0iNTcuNiIgcj0iNC4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTE0LjgiIGN5PSI1Ni41IiByPSIzLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTEuNSIgY3k9IjU0LjEiIHI9IjIuMyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjExNC45IiBjeT0iNTYuOCIgcj0iMy44IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTIwLjUiIGN5PSI1Ni40IiByPSIzLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTkuMyIgY3k9IjU2LjEiIHI9IjMuNCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEyNC4zIiBjeT0iNTMuNyIgcj0iMy4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTI3LjQiIGN5PSI1Ni4yIiByPSIzLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjMuOSIgY3k9IjU2LjciIHI9IjEuOSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEyOS41IiBjeT0iNTMuOSIgcj0iMy43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM1LjIiIGN5PSI1Ni4yIiByPSIzLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMzYuNCIgY3k9IjYxLjUiIHI9IjIuOCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEzMy40IiBjeT0iNjAuMCIgcj0iMi42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM2LjkiIGN5PSI2Mi41IiByPSIyLjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMzkuOSIgY3k9IjU4LjQiIHI9IjMuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjE0MS41IiBjeT0iNTkuMiIgcj0iMy43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTQ0LjgiIGN5PSI2My44IiByPSIyLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxNDYuMCIgY3k9IjY5LjIiIHI9IjMuMSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjE0OC4xIiBjeT0iNjAuNCIgcj0iMy42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTQ1LjMiIGN5PSI2Ny4wIiByPSIzLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxNTUuMyIgY3k9IjcwLjUiIHI9IjIuOCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjE1NC4yIiBjeT0iNzUuNCIgcj0iMy4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTU2LjUiIGN5PSI3NC40IiByPSIyLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxNTguMCIgY3k9Ijc4LjUiIHI9IjIuNCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjE1Ny42IiBjeT0iODAuMCIgcj0iMi4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTYwLjIiIGN5PSI3NS4yIiByPSIzLjEiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxNjAuMyIgY3k9IjgwLjIiIHI9IjEuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjE2MS45IiBjeT0iODAuOCIgcj0iMi4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTYwLjAiIGN5PSI4Ny4wIiByPSIyLjgiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxNjQuOSIgY3k9Ijg4LjMiIHI9IjMuMiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjE2OS42IiBjeT0iOTAuOSIgcj0iMy40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY2LjIiIGN5PSI5NC4zIiByPSIzLjEiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxNzEuNSIgY3k9Ijk3LjciIHI9IjMuMSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjE2OS42IiBjeT0iOTUuNSIgcj0iMS42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTcyLjAiIGN5PSIxMDIuMyIgcj0iMS42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY4LjkiIGN5PSIxMDQuNCIgcj0iMS45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY5LjUiIGN5PSIxMDEuOSIgcj0iMi44IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTcxLjkiIGN5PSIxMTIuNiIgcj0iMS40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY5LjMiIGN5PSIxMDYuMyIgcj0iMi40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTcwLjIiIGN5PSIxMTguMCIgcj0iMi41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTczLjYiIGN5PSIxMTYuNSIgcj0iMi42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTcwLjMiIGN5PSIxMjEuMSIgcj0iMi42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTcyLjkiIGN5PSIxMjUuMCIgcj0iMS43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTczLjUiIGN5PSIxMjcuMSIgcj0iMi45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTcyLjgiIGN5PSIxMjQuNCIgcj0iMS4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY2LjIiIGN5PSIxMzEuOSIgcj0iMi43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTcwLjMiIGN5PSIxMjkuOCIgcj0iMi41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY5LjEiIGN5PSIxMzQuOCIgcj0iMi44IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTcyLjEiIGN5PSIxNDAuMiIgcj0iMi41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTc1LjUiIGN5PSIxNDAuMiIgcj0iMi40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTcwLjYiIGN5PSIxNDAuOCIgcj0iMS45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY3LjIiIGN5PSIxNDguMiIgcj0iMS4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY2LjkiIGN5PSIxNTMuNiIgcj0iMi4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY0LjUiIGN5PSIxNDguNiIgcj0iMi4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTYzLjEiIGN5PSIxNTcuNiIgcj0iMi4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTU5LjIiIGN5PSIxNTIuNyIgcj0iMi4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTY2LjQiIGN5PSIxNjIuNCIgcj0iMi4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTYzLjEiIGN5PSIxNjYuNyIgcj0iMS43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTU1LjMiIGN5PSIxNzIuOCIgcj0iMS40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTUxLjgiIGN5PSIxNjguMiIgcj0iMS45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTU0LjgiIGN5PSIxNjMuOSIgcj0iMS42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTUxLjkiIGN5PSIxNjkuNCIgcj0iMS4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTUwLjgiIGN5PSIxNzUuOCIgcj0iMS40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTQwLjgiIGN5PSIxNzMuNSIgcj0iMi4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODMuOCIgY3k9IjEyMC43IiByPSIyLjgiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4MC43IiBjeT0iMTIwLjIiIHI9IjEuOSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijc5LjAiIGN5PSIxMTguMyIgcj0iMy40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNzcuMiIgY3k9IjExOS4wIiByPSIxLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI3NC40IiBjeT0iMTE5LjMiIHI9IjIuNyIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjcxLjkiIGN5PSIxMTcuMCIgcj0iMS45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNjkuNiIgY3k9IjExMi43IiByPSIzLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI2Ny4xIiBjeT0iMTEwLjciIHI9IjMuMSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjY4LjUiIGN5PSIxMDguNyIgcj0iMy40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNjMuOSIgY3k9IjEwNy41IiByPSIyLjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI2MS45IiBjeT0iMTAzLjkiIHI9IjMuMiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjYxLjIiIGN5PSIxMDIuOSIgcj0iMi42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNjEuNiIgY3k9Ijk4LjIiIHI9IjIuMCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjU5LjkiIGN5PSI5NC4yIiByPSIzLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI2Mi4wIiBjeT0iOTMuMCIgcj0iMi4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNjEuNCIgY3k9Ijg2LjAiIHI9IjIuMCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjU3LjQiIGN5PSI4NS41IiByPSIyLjgiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI2MC42IiBjeT0iODUuMCIgcj0iMi4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNTguMiIgY3k9Ijc3LjQiIHI9IjIuOCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjYwLjYiIGN5PSI3OC4xIiByPSIxLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI2MC44IiBjeT0iNzMuNSIgcj0iMS4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNjEuMSIgY3k9IjY5LjYiIHI9IjEuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjY3LjAiIGN5PSI3MC4xIiByPSIxLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI3MS40IiBjeT0iNjMuOCIgcj0iMi4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNjguMCIgY3k9IjU3LjciIHI9IjEuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjY5LjUiIGN5PSI1Ny4xIiByPSIyLjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI3Mi41IiBjeT0iNTYuMyIgcj0iMS45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNzguMiIgY3k9IjU0LjUiIHI9IjIuMSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjgxLjkiIGN5PSI0OC4wIiByPSIxLjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4My4xIiBjeT0iNTAuOCIgcj0iMS4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODkuNyIgY3k9IjQ0LjYiIHI9IjEuMiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjkyLjgiIGN5PSI0Ny4wIiByPSIxLjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI5NC4yIiBjeT0iMzguMiIgcj0iMS4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iOTUuOCIgY3k9IjQwLjEiIHI9IjEuMSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEwNi41IiBjeT0iNDIuMiIgcj0iMS41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iOTkuMCIgY3k9IjM3LjAiIHI9IjEuNCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEwNS4wIiBjeT0iNDIuMiIgcj0iMS43IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTE2LjQiIGN5PSI0MC4wIiByPSIxLjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTIuOSIgY3k9IjM3LjMiIHI9IjAuOSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjExNi42IiBjeT0iNDEuNSIgcj0iMS40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTE1LjEiIGN5PSI3Ni41IiByPSIzLjQiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTcuOCIgY3k9Ijc3LjMiIHI9IjMuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEyMi4wIiBjeT0iODAuMyIgcj0iMi4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTI0LjIiIGN5PSI4My43IiByPSIzLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjYuNCIgY3k9IjgwLjMiIHI9IjMuNSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEyNi44IiBjeT0iODQuNyIgcj0iMy4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTMyLjMiIGN5PSI4OC4xIiByPSIyLjYiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMzIuOSIgY3k9IjkyLjQiIHI9IjIuOCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEzNC41IiBjeT0iOTIuNyIgcj0iMi4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM1LjkiIGN5PSI5Ny4xIiByPSIyLjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMzYuMiIgY3k9Ijk5LjUiIHI9IjIuMSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjEzOC42IiBjeT0iOTcuNyIgcj0iMi44IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM4LjIiIGN5PSIxMDEuOSIgcj0iMS41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM5LjUiIGN5PSIxMDQuOSIgcj0iMi4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM3LjEiIGN5PSIxMDguOSIgcj0iMi40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM5LjUiIGN5PSIxMTIuNCIgcj0iMi44IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTQxLjIiIGN5PSIxMTcuOCIgcj0iMy4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM4LjEiIGN5PSIxMTkuMiIgcj0iMi42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM5LjQiIGN5PSIxMjQuNyIgcj0iMi42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM4LjciIGN5PSIxMjQuOSIgcj0iMS4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM2LjgiIGN5PSIxMzEuMCIgcj0iMS40IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM0LjAiIGN5PSIxMzEuMyIgcj0iMS42IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTM0LjQiIGN5PSIxMzIuMyIgcj0iMi4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTI5LjYiIGN5PSIxNDAuNSIgcj0iMS4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTMwLjkiIGN5PSIxMzYuNyIgcj0iMS45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTIzLjkiIGN5PSIxNDQuNyIgcj0iMi4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTI1LjEiIGN5PSIxNDcuMCIgcj0iMi4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTIwLjQiIGN5PSIxNDcuOCIgcj0iMi4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTE3LjgiIGN5PSIxNTIuMyIgcj0iMS4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTE1LjAiIGN5PSIxNTQuNyIgcj0iMi4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTE0LjgiIGN5PSIxNTQuMCIgcj0iMS4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTA1LjkiIGN5PSIxNTMuNCIgcj0iMS45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTA4LjIiIGN5PSIxNTUuNiIgcj0iMS44IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTAyLjEiIGN5PSIxNTcuNCIgcj0iMi4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iOTcuNyIgY3k9IjE2Mi4xIiByPSIxLjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI5Ni44IiBjeT0iMTY0LjkiIHI9IjEuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjkzLjUiIGN5PSIxNjEuNyIgcj0iMS4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODUuNiIgY3k9IjE2MS42IiByPSIwLjgiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI3OS4yIiBjeT0iMTYzLjAiIHI9IjEuNCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjgxLjciIGN5PSIxNTkuNSIgcj0iMS4zIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iNzUuMCIgY3k9Ijg3LjMiIHI9IjIuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijc1LjgiIGN5PSI5MC4wIiByPSIyLjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI3OS45IiBjeT0iODUuOCIgcj0iMi44IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODAuNyIgY3k9Ijg4LjQiIHI9IjIuOSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjgxLjMiIGN5PSI5MS41IiByPSIzLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4MC43IiBjeT0iOTcuMCIgcj0iMy4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODMuMiIgY3k9Ijk2LjIiIHI9IjMuMiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijg4LjIiIGN5PSI5MC4wIiByPSIzLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI4NS42IiBjeT0iOTkuNyIgcj0iMy41IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iODguMyIgY3k9Ijk4LjUiIHI9IjMuNiIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9IjkxLjkiIGN5PSI5NS4zIiByPSIzLjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI5MS4wIiBjeT0iMTAxLjQiIHI9IjMuOCIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijk1LjMiIGN5PSI5Ni45IiByPSIzLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSI5NS45IiBjeT0iOTkuOSIgcj0iNC4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iOTkuMiIgY3k9Ijk3LjMiIHI9IjQuMSIgZmlsbD0iIzExMTExMSIvPjxjaXJjbGUgY3g9Ijk4LjYiIGN5PSIxMDIuOCIgcj0iNC4yIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTAxLjQiIGN5PSIxMDEuNCIgcj0iNC4xIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTAyLjUiIGN5PSIxMDMuNCIgcj0iNC4wIiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTA1LjUiIGN5PSIxMDEuNiIgcj0iMy45IiBmaWxsPSIjMTExMTExIi8+PGNpcmNsZSBjeD0iMTA4LjYiIGN5PSI5OS4zIiByPSIzLjgiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDkuMyIgY3k9IjEwMi4yIiByPSIzLjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTAuMSIgY3k9IjEwNC44IiByPSIzLjYiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTQuNCIgY3k9IjEwMC4zIiByPSIzLjUiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTUuMiIgY3k9IjEwMi44IiByPSIzLjMiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTUuNSIgY3k9IjEwNi40IiByPSIzLjIiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTQuMyIgY3k9IjExMy40IiByPSIzLjEiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMTcuMyIgY3k9IjExMS4zIiByPSIzLjAiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjEuMyIgY3k9IjEwNy40IiByPSIyLjkiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjIuMyIgY3k9IjEwOS43IiByPSIyLjgiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjUuMSIgY3k9IjEwOC4xIiByPSIyLjciIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMjQuOCIgY3k9IjExMy4wIiByPSIyLjYiIGZpbGw9IiMxMTExMTEiLz48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjExIiBmaWxsPSIjMTExMTExIi8+PC9zdmc+"></button>
+  </div>
+</header>
+    <div class="menu" id="accountMenu" role="menu" aria-label="Account" hidden>
+  <div class="mhead"><b>Your account</b><span>Local mode</span></div>
+  <button class="mi" role="menuitem" type="button" data-go="settings">Settings</button>
+  <button class="mi" role="menuitem" type="button" data-go="area">Area</button>
+  <button class="mi" role="menuitem" type="button" data-go="reminders">Reminders</button>
+  <div class="sep"></div>
+  <button class="mi" role="menuitem" type="button" data-go="feedback">Send feedback</button>
+  <button class="mi" role="menuitem" type="button" data-go="intro">Replay intro</button>
+  <div class="sep"></div>
+  <button class="mi out" role="menuitem" type="button" data-go="signout">Sign out</button>
+</div>
+    <div class="scrim" id="scrim"></div>
+<aside class="drawer" id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="dTitle" aria-hidden="true">
+  <div class="dh"><h2 id="dTitle">Settings</h2><button class="x" id="btnSettingsClose" type="button" aria-label="Close settings">&times;</button></div>
+  <div class="db" id="db">
+
+    <details id="s-voice" open><summary>Buddy and voice <small id="sVoiceSm">Sakkath</small></summary>
+      <div class="sb">
+        <div class="buddies" id="buddies" role="group" aria-label="Choose a buddy"></div>
+        <label class="sl" for="pitch"><div><span>Pitch</span><output id="pitchO"></output></div><input id="pitch" type="range" min="0.5" max="2" step="0.05"></label>
+        <label class="sl" for="rate"><div><span>Speed</span><output id="rateO"></output></div><input id="rate" type="range" min="0.5" max="1.5" step="0.05"></label>
+        <label class="sl" for="lang" style="color:var(--mute)"><span>Language</span><select id="lang"><option value="en-IN">English (India)</option><option value="hi">Hindi</option><option value="kn">Kannada</option></select></label>
+        <div class="row"><div class="t">Speak answers aloud<small>Turn off to read only</small></div><button class="sw" id="speak" type="button" role="switch" aria-checked="true" aria-label="Speak answers aloud"></button></div>
+        <div><button class="btn ghost sm" id="preview" type="button">Hear this voice</button> <span class="status" id="prevS" role="status"></span></div>
+      </div></details>
+
+    <details id="s-conn"><summary>Connections <small>2 of 3</small></summary>
+      <div class="sb">
+        <div class="row"><div class="t">Gmail<small id="gmailS">Last synced 2 min ago</small></div><button class="btn sm ghost" data-conn="gmail" type="button"></button></div>
+        <div class="row"><div class="t">Google Calendar<small id="calS">Last synced 2 min ago</small></div><button class="btn sm ghost" data-conn="cal" type="button"></button></div>
+        <div class="row"><div class="t">Tasks<small id="tasksS">Not connected</small></div><button class="btn sm ghost" data-conn="tasks" type="button"></button></div>
+        <p class="note">Sakkath asks before sending any email or creating any event.</p>
+      </div></details>
+
+    <details id="s-model"><summary>Model connection</summary>
+      <div class="sb">
+        <form id="authForm">
+          <label class="sl" for="authKey"><span>API key</span><input id="authKey" type="password" placeholder="Paste your provider key" autocomplete="off"></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" type="submit">Save key</button></div>
+        </form>
+        <p class="status" id="authMessage" role="status"></p>
+      </div></details>
+
+    <details id="s-brief"><summary>Daily briefing <small id="sBriefSm">8:30 AM</small></summary>
+      <div class="sb">
+        <label class="sl" for="brTime"><span>Briefing time</span><input id="brTime" type="time"></label>
+        <div class="row"><div class="t">Read it aloud when I open the app</div><button class="sw" id="brRead" type="button" role="switch" aria-checked="true" aria-label="Read briefing aloud"></button></div>
+        <div class="two"><label for="qFrom">Quiet hours from<input id="qFrom" type="time"></label><label for="qTo">Until<input id="qTo" type="time"></label></div>
+      </div></details>
+
+    <details id="s-priv"><summary>Privacy and memory</summary>
+      <div class="sb">
+        <div class="row"><div class="t">Remember my preferences<small>Helps Sakkath get better for you</small></div><button class="sw" id="mem" type="button" role="switch" aria-checked="true" aria-label="Remember my preferences"></button></div>
+        <div class="row"><div class="t">Save sensitive details<small>Emails, keys and similar. Off is safest.</small></div><button class="sw" id="sens" type="button" role="switch" aria-checked="false" aria-label="Save sensitive details"></button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" id="export" type="button">Export my data</button><button class="btn danger sm" id="wipe" type="button">Delete my data</button></div>
+        <p class="status" id="privS" role="status"></p>
+      </div></details>
+
+    <details id="s-look"><summary>Look and feel</summary>
+      <div class="sb">
+        <div class="row"><div class="t">Accent follows the buddy</div><button class="sw" id="accent" type="button" role="switch" aria-checked="true" aria-label="Accent follows the buddy"></button></div>
+        <div class="row"><div class="t">Reduce motion</div><button class="sw" id="rm" type="button" role="switch" aria-checked="false" aria-label="Reduce motion"></button></div>
+        <div class="row"><div class="t">Low-power 3D<small>Fewer particles, 30 fps. Good for older phones.</small></div><button class="sw" id="lp" type="button" role="switch" aria-checked="false" aria-label="Low-power 3D"></button></div>
+        <div class="row"><div class="t">Sound cues</div><button class="sw" id="snd" type="button" role="switch" aria-checked="false" aria-label="Sound cues"></button></div>
+      </div></details>
+
+    <details id="s-keys"><summary>Shortcuts</summary>
+      <div class="sb">
+        <div class="row"><span>Hold to talk</span><span class="kbd"><kbd>Space</kbd></span></div>
+        <div class="row"><span>Stop</span><span class="kbd"><kbd>Esc</kbd></span></div>
+        <div class="row"><span>Focus the ask bar</span><span class="kbd"><kbd>/</kbd></span></div>
+        <div class="row"><span>Show shortcuts</span><span class="kbd"><kbd>?</kbd></span></div>
+      </div></details>
+
+    <details id="s-about"><summary>About <small>v0.1</small></summary>
+      <div class="sb">
+        <label class="sl" for="backend"><span>Backend link</span><input id="backend" type="url" placeholder="wss://your-backend/ws" autocomplete="off"></label>
+        <label class="sl" for="wsToken"><span>Access token</span><input id="wsToken" type="password" placeholder="Only needed for remote servers" autocomplete="off"></label>
+        <p class="note">Access tokens are kept in memory only and never saved in the browser.</p>
+        <div id="usageHistory"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-go="feedback" type="button">Send feedback</button><button class="btn ghost sm" data-go="intro" type="button">Replay intro</button><button class="btn danger sm" data-go="signout" type="button">Sign out</button></div>
+      </div></details>
+
+  </div>
+</aside>
+    <div hidden aria-hidden="true">
+      <span id="connDot"></span>
+      <button id="btnTranscript" type="button"></button>
+      <button id="btnMore" type="button"></button>
+      <div id="moreMenu"><button id="btnArea" type="button"></button><button id="btnReminders" type="button"><span id="reminderBadge"></span></button><button id="btnBriefing" type="button"></button></div>
+    </div>
+  </div>
+    <div class="mid">
+      <section id="coreReadout" aria-live="polite">
+        <h1 id="coreState">STANDBY</h1>
+        <div id="coreLine">All systems online. Awaiting orders, Sir.</div>
+        <div class="readout-actions">
+          <div class="state-chips" id="stateChips">
+            <span class="chip" data-state="IDLE">Idle</span>
+            <span class="chip" data-state="LISTENING">Listen</span>
+            <span class="chip" data-state="THINKING">Think</span>
+            <span class="chip" data-state="SPEAKING">Speak</span>
+          </div>
+          <button id="btnStop" class="stop-btn" type="button" title="Stop (Esc)"><i></i><span id="stopLabel">STOP</span></button>
+        </div>
+        <div id="connectionBanner" class="conn-banner" role="status" hidden>Offline - retrying connection...</div>
+      </section>
+    </div>
+    <footer class="bottom">
+      <div id="confirmCard" role="alertdialog" aria-labelledby="confirmDesc">
+        <h2>CONFIRMATION REQUIRED</h2>
+        <div id="confirmDesc"></div>
+        <div id="confirmArgs"></div>
+        <div class="confirm-actions">
+          <button id="confirmApprove" type="button">APPROVE</button>
+          <button id="confirmDeny" type="button">DENY</button>
+        </div>
+      </div>
+      <div class="buddy-stack">
+        <div id="answerZone" role="group" aria-label="Answer actions">
+          <div class="draft-head"><span id="draftKind">DRAFT</span><span id="draftTitle">Ready to send</span></div>
+          <div id="draftText"></div>
+          <textarea id="draftEdit" hidden aria-label="Edit draft"></textarea>
+          <div class="draft-actions">
+            <button id="btnDraftSend" type="button">Send</button>
+            <button id="btnDraftEdit" type="button">Edit</button>
+            <button id="btnDraftSave" type="button" hidden>Save draft</button>
+            <button id="btnDraftCancel" type="button" hidden>Cancel</button>
+            <button id="btnDraftSkip" type="button">Skip</button>
+          </div>
+        </div>
+        <div class="caption-zone"><p id="caption" aria-live="polite">Ask me anything. I answer straight, no chat.</p></div>
+        <div class="quick-chips" id="quickChips">
+          <button type="button" data-prompt="brief">Brief me</button>
+          <button type="button" data-prompt="triage">Triage</button>
+          <button type="button" data-prompt="draft">Draft</button>
+          <button type="button" data-prompt="plan">Plan</button>
+        </div>
+        <div id="meta"></div>
+        <form id="chatBar" autocomplete="off">
+          <input id="chatInput" type="text" placeholder="Ask Sakkath anything..." aria-label="Ask">
+          <button id="btnMic" type="button" aria-label="Speak your question" aria-pressed="false">MIC</button>
+          <button id="btnSend" type="submit">ASK</button>
+        </form>
+        <nav id="picker" aria-label="Pick character"></nav>
+        <div class="who" id="buddyCard">
+          <b id="buddyName">Sakkath</b>
+          <i id="buddyKn">ಸಖತ್</i>
+          <span id="buddyRole">The original. Daily briefing</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <div id="toolActivity" aria-live="polite">
+    <span class="tool-icon">◈</span>
+    <span class="tool-name"></span>
+    <span class="tool-state"></span>
+  </div>
+  <aside id="visualPanel" aria-label="Visual explanation" aria-live="polite">
+    <div class="visual-head">
+      <span id="visualKind">VISUAL</span>
+      <button id="btnVisualClose" type="button" aria-label="Close visual">&times;</button>
+    </div>
+    <div id="visualBody"></div>
+  </aside>
+  <aside id="reminderPanel" aria-label="Reminders">
+    <div class="reminder-head">
+      <span>REMINDERS</span>
+      <button id="btnReminderClose" type="button" aria-label="Close reminders">&times;</button>
+    </div>
+    <form id="reminderForm" autocomplete="off">
+      <input id="reminderText" type="text" maxlength="200" placeholder="what to remember" required>
+      <div class="row">
+        <input id="reminderWhen" type="text" maxlength="80" placeholder="in 10 minutes / tomorrow at 9" required>
+        <button id="reminderAdd" type="submit">ADD</button>
+      </div>
+      <div class="reminder-hint">Try “in 2 hours”, “weekdays at 08:30”, “every 45 minutes”.</div>
+    </form>
+    <div id="reminderList"></div>
+    <div id="reminderEmpty">No pending reminders.</div>
+  </aside>
+  <button id="btnRestoreHud" type="button" aria-label="Show interface">SHOW INTERFACE</button>
+  <div id="onboarding" aria-hidden="true">
+    <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+      <div class="onboarding-head">
+        <span id="onboardingTitle">SAKKATH // FIRST RUN</span>
+        <button id="btnOnboardSkip" type="button">SKIP</button>
+      </div>
+      <div class="onboarding-dots" aria-hidden="true">
+        <span data-onboarding-dot></span>
+        <span data-onboarding-dot></span>
+        <span data-onboarding-dot></span>
+        <span data-onboarding-dot></span>
+      </div>
+      <div class="onboarding-body">
+        <section class="onboarding-step" data-onboarding-step>
+          <h2>PICK YOUR BUDDY</h2>
+          <p>Choose who greets you. Tapping a buddy also swaps its voice.</p>
+          <div id="obBuddies" class="onboarding-buddies"></div>
+          <div id="obBuddyStatus" class="settings-hint" role="status"></div>
+        </section>
+        <section class="onboarding-step" data-onboarding-step>
+          <h2>CONNECT A MODEL</h2>
+          <p>Use a local OpenAI-compatible server (Ollama, LM Studio) or a cloud provider key.</p>
+          <label class="field"><span>Provider key</span>
+            <select id="obProvider">
+              <option value="hackclub">Hack Club AI</option>
+              <option value="openai">OpenAI</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="nvidia">NVIDIA</option>
+            </select></label>
+          <label class="field"><span>API key</span>
+            <input id="obKey" type="password" placeholder="paste key (stored in OS keyring)"></label>
+          <div class="onboarding-row">
+            <button id="btnOnboardKey" type="button">STORE KEY</button>
+          </div>
+          <label class="field"><span>API base URL</span>
+            <input id="obBaseUrl" type="text" placeholder="http://127.0.0.1:11434/v1"></label>
+          <label class="field"><span>Model</span>
+            <select id="obModel"><option value="">Detect models...</option></select></label>
+          <div class="onboarding-row">
+            <button id="btnOnboardDetect" type="button">DETECT MODELS</button>
+          </div>
+          <div id="obStatus" class="settings-hint" role="status">
+            Local endpoints need no key. Cloud keys are stored in the OS keyring.
+          </div>
+        </section>
+        <section class="onboarding-step" data-onboarding-step>
+          <h2>VOICE</h2>
+          <p>Enable spoken replies. You can change this later.</p>
+          <label class="field"><span>Voice input and output</span>
+            <input id="obVoice" type="checkbox"></label>
+          <div id="obVoiceStatus" class="settings-hint" role="status">
+            Voice changes may need a restart before the microphone pipeline loads.
+          </div>
+        </section>
+        <section class="onboarding-step" data-onboarding-step>
+          <h2>READY</h2>
+          <p>SAKKATH is configured. These shortcuts work anywhere:</p>
+          <ul class="onboarding-shortcuts">
+            <li><kbd>Space</kbd><span>push to talk (when the ask bar is not focused)</span></li>
+            <li><kbd>Esc</kbd><span>stop the answer and the voice</span></li>
+            <li><kbd>/</kbd><span>focus the ask bar</span></li>
+            <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd><span>global push to talk</span></li>
+            <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd><span>quick ask at the cursor</span></li>
+          </ul>
+          <p class="settings-hint">Open SETTINGS any time for voice, briefing, memory and appearance.</p>
+        </section>
+      </div>
+      <div class="onboarding-actions">
+        <button id="btnOnboardBack" type="button">BACK</button>
+        <button id="btnOnboardNext" type="button">NEXT</button>
+      </div>
+    </div>
+  </div>
+  <section id="transcript" aria-label="Live transcript" aria-live="polite" aria-hidden="true">
+    <div class="transcript-head">
+      <span id="transcriptHeading">TRANSCRIPT</span>
+      <span><button id="btnTranscriptCopy" type="button" title="Copy all">COPY ALL</button>
+      <button id="btnTranscriptClose" type="button" title="Close" aria-label="Close transcript">&times;</button></span>
+    </div>
+    <div id="transcriptLines"></div>
+  </section>
+  <div id="splash" aria-hidden="true"><div class="galaxy"><div class="mark"></div></div></div>
+  <div id="sparkles" aria-hidden="true"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <noscript>SAKKATH requires JavaScript and WebGL.</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
