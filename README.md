@@ -4,7 +4,7 @@ Your very own AI assistant BOT.
 now available for free.
 (PROTOTYPE OF ChatGPT dots or Grok bots)
 
-**Live demo:** (link)
+**Live demo:** (https://sakkathai.vercel.app/)
 
 ## Why I made it
 I wanted to make an ai assistant like chatgpt dots or grok bot or claudecodebot or some shi,
@@ -18,7 +18,7 @@ you can experiment on what it does, i won't be giving spoilers!
 P.S. check the eyes of the characters. they follow your cursor.
 
 ## Screenshot
-![alt text](sakkath.png)
+![alt text](website/sakkath.png)
 
 ## How it works
 basically runs like an AI should work. no explanation. try it yourself
