@@ -204,7 +204,9 @@ export class SettingsPanel {
     if ($('rateO')) $('rateO').textContent = rate.toFixed(2);
 
     const language = this.prefs.get('language', 'en-IN');
-    if ($('lang')) $('lang').value = ['en-IN', 'hi', 'kn'].includes(language) ? language : 'en-IN';
+    if ($('lang')) {
+      $('lang').value = LANGUAGES.some((entry) => entry.value === language) ? language : 'en-IN';
+    }
 
     this._setSwitch('speak', this.prefs.get('voice.speakAnswers', true));
     this._setSwitch('brRead', this.prefs.get('briefing.readAloud', true));
