@@ -642,7 +642,7 @@ async function setVoice(on) {
   if (on) setVoiceButtons(false, true);
   try {
     await ws.request('voice.toggle', { on });
-    if (on) toast('microphone on — speak now', 'info');
+    if (on) toast('microphone starting — speak after it turns on', 'info');
     else setVoiceButtons(false);
   } catch (err) {
     setVoiceButtons(state.voiceAvailable);
@@ -659,7 +659,7 @@ $('btnCam').addEventListener('click', async () => {
   if (on) setCameraButtons(false, true);
   try {
     await ws.request('vision.toggle', { on });
-    if (on) toast('camera on — show your hand', 'info');
+    if (on) toast('camera starting — show your hand when it turns on', 'info');
     else setCameraButtons(false);
   } catch (err) {
     setCameraButtons(state.cameraAvailable);

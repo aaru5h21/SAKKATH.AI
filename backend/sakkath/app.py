@@ -426,16 +426,24 @@ class SakkathApp:
                 await self.bus.publish(Topics.VOICE_STATE,
                                        {"state": "STARTING", "available": False},
                                        source="app")
-                await self.voice.start()
+                try:
+                    await self.voice.start()
+                except Exception as exc:  # noqa: BLE001 - surface to HUD, never kill app
+                    log.warning("voice toggle failed", extra={"error": str(exc)})
             if not self.voice.available:
                 await self.bus.publish(Topics.VOICE_STATE, {
                     "state": "error", "available": False,
                     "reason": self.voice.unavailable_reason or "voice unavailable",
                 }, source="app")
                 return
-            self.voice.open_conversation()
+            self.voice.open_conversation(60 * 60 * 24)
         elif not want_on and (self.voice.available or self.voice._running):
-            await self.voice.stop()
+            self.settings.voice.enabled = False
+            try:
+                await self.voice.stop()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("voice stop failed", extra={"error": str(exc)})
+            self.voice.close_conversation()
         await self.bus.publish(Topics.VOICE_STATE,
                                {"state": "IDLE", "available": self.voice.available},
                                source="app")
@@ -453,7 +461,10 @@ class SakkathApp:
                 await self.bus.publish(Topics.CAMERA_STATE,
                                        {"state": "starting", "available": False},
                                        source="app")
-                await self.gestures.start()
+                try:
+                    await self.gestures.start()
+                except Exception as exc:  # noqa: BLE001 - surface to HUD, never kill app
+                    log.warning("camera toggle failed", extra={"error": str(exc)})
             if not self.gestures.available:
                 await self.bus.publish(Topics.CAMERA_STATE, {
                     "state": "error", "available": False,
@@ -461,7 +472,10 @@ class SakkathApp:
                 }, source="app")
                 return
         elif self.gestures.available or self.gestures._running:
-            await self.gestures.stop()
+            try:
+                await self.gestures.stop()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("camera stop failed", extra={"error": str(exc)})
         await self.bus.publish(Topics.CAMERA_STATE,
                                {"state": "running" if self.gestures.available
                                 else "stopped",

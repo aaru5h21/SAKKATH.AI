@@ -84,10 +84,11 @@ class VoicePipeline:
         self._stt_task: asyncio.Task[None] | None = None
         self._speak_lock = asyncio.Lock()
         self._running = False
-        self._utterance: list[np.ndarray] = []
-        self._utterance_ms = 0.0
-        self._in_utterance = False
+        self._starting = False
+        self._task: asyncio.Task | None = None
+        self._stt_task: asyncio.Task | None = None
         self._stt_busy = False
+        self._speak_lock = asyncio.Lock()
         self._preloading = False
         self._conversation_open_until = 0.0
         self._last_analysis = 0.0
@@ -101,12 +102,15 @@ class VoicePipeline:
 
     # ------------------------------------------------------------------ life
     async def start(self) -> None:
+        if self.available or self._running or self._starting:
+            return
         if not self.voice_cfg.enabled:
             self.unavailable_reason = "voice.enabled = false in config"
             await self._publish_skipped()
             log.info("voice pipeline disabled by config")
             return
 
+        self._starting = True
         try:
             # Constructing the STT/TTS providers loads real resources (Whisper
             # weights are downloaded/read from disk, the TTS engine is initialised)
@@ -114,28 +118,34 @@ class VoicePipeline:
             # off the event loop — otherwise the whole server, WebSocket included,
             # freezes while the models load.
             self.stt = await asyncio.to_thread(build_stt, self.settings)
-            self.tts = await asyncio.to_thread(build_tts, self.settings)
+
+            try:
+                self.tts = await asyncio.to_thread(build_tts, self.settings)
+            except Exception as exc:  # noqa: BLE001 - speech output is optional
+                self.tts = None
+                log.warning("TTS unavailable; microphone/STT will still run", extra={"reason": str(exc)})
+
             await self.mic.start()
+
+            self.available = True
+            self._running = True
+            self._task = asyncio.create_task(self._capture_loop(), name="voice-capture")
+            log.info("voice pipeline started", extra={
+                "stt": self.stt.name, "tts": (self.tts.name if self.tts else "none"),
+                "wake_words": ",".join(self.voice_cfg.wake_words),
+            })
         except NotConfiguredError as exc:
             self.unavailable_reason = exc.message
             await self._publish_skipped()
             log.warning("voice pipeline unavailable", extra={"reason": exc.message})
             await self._cleanup_partial()
-            return
         except Exception as exc:  # noqa: BLE001
             self.unavailable_reason = f"{type(exc).__name__}: {exc}"
             await self._publish_skipped()
             log.warning("voice pipeline failed to start", extra={"reason": self.unavailable_reason})
             await self._cleanup_partial()
-            return
-
-        self.available = True
-        self._running = True
-        self._task = asyncio.create_task(self._capture_loop(), name="voice-capture")
-        log.info("voice pipeline started", extra={
-            "stt": self.stt.name, "tts": self.tts.name,
-            "wake_words": ",".join(self.voice_cfg.wake_words),
-        })
+        finally:
+            self._starting = False
 
     async def _ensure_tts(self) -> TTSProvider:
         if self.tts is None:
@@ -217,7 +227,10 @@ class VoicePipeline:
         a 15 s window also opens automatically for 30 s after each reply so
         follow-ups don't need repeating the wake word.
         """
-        self._conversation_open_until = time.monotonic() + seconds
+        self._conversation_open_until = time.monotonic() + max(0.0, float(seconds))
+
+    def close_conversation(self) -> None:
+        self._conversation_open_until = 0.0
 
     # ---------------------------------------------------------------- states
     async def _set_state(self, state: str) -> None:
