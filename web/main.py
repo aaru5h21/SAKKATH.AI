@@ -44,8 +44,8 @@ APP_VERSION = "0.1.0"
 PROTOCOL_VERSION = 1
 MAX_MESSAGE_BYTES = 256 * 1024
 DEFAULT_BASE_URL = "https://ai.hackclub.com/proxy/v1"
-DEFAULT_MODEL = "google/gemma-4-31b-it:free"
-DEFAULT_FALLBACK_MODELS = "google/gemma-4-31b-it"
+DEFAULT_MODEL = "google/gemma-4-31b-it"
+DEFAULT_FALLBACK_MODELS = "qwen/qwen3-32b,google/gemini-2.5-flash-lite"
 
 SYSTEM_PROMPT = (
     "You are SAKKATH AI, a concise, friendly assistant running as the web demo "
@@ -141,6 +141,8 @@ def _llm_settings() -> tuple[str, str, str, str | None]:
         os.environ.get("SAKKATH_LLM__BASE_URL", DEFAULT_BASE_URL)
     ) or DEFAULT_BASE_URL
     model = _clean_setting(os.environ.get("SAKKATH_LLM__MODEL")) or DEFAULT_MODEL
+    if model.endswith(":free"):
+        model = model[:-5]
     key_env = _clean_setting(os.environ.get("SAKKATH_LLM__API_KEY_ENV")) or "HACKCLUB_API_KEY"
     api_key = _clean_setting(os.environ.get(key_env))
     return base_url.rstrip("/"), model, key_env, api_key
@@ -498,6 +500,8 @@ def _model_candidates(primary: str) -> list[str]:
     candidates: list[str] = []
     for name in [primary, *raw.split(",")]:
         name = name.strip()
+        if name.endswith(":free"):
+            name = name[:-5]
         if name and name not in candidates:
             candidates.append(name)
     return candidates
@@ -530,7 +534,7 @@ async def _complete_chat(session_id: str, text: str) -> str:
         "temperature": float(os.environ.get("SAKKATH_LLM__TEMPERATURE", "0.5")),
     }
     timeout = float(os.environ.get("SAKKATH_LLM__TIMEOUT_S", "30"))
-    retry_statuses = {408, 409, 425, 429, 500, 502, 503, 504}
+    retry_statuses = {400, 408, 409, 425, 429, 500, 502, 503, 504}
     candidates = _model_candidates(model)
     reply = ""
     last_error = "no response"
