@@ -121,11 +121,29 @@ except Exception:
     pass
 
 
+def _clean_setting(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip().lstrip("\ufeff")
+    if not value:
+        return None
+    if any(ord(char) < 32 or ord(char) == 127 for char in value):
+        return None
+    try:
+        value.encode("latin-1")
+    except UnicodeEncodeError:
+        return None
+    return value
+
+
 def _llm_settings() -> tuple[str, str, str, str | None]:
-    base_url = os.environ.get("SAKKATH_LLM__BASE_URL", DEFAULT_BASE_URL).rstrip("/")
-    model = os.environ.get("SAKKATH_LLM__MODEL", DEFAULT_MODEL)
-    key_env = os.environ.get("SAKKATH_LLM__API_KEY_ENV", "HACKCLUB_API_KEY")
-    return base_url, model, key_env, os.environ.get(key_env)
+    base_url = _clean_setting(
+        os.environ.get("SAKKATH_LLM__BASE_URL", DEFAULT_BASE_URL)
+    ) or DEFAULT_BASE_URL
+    model = _clean_setting(os.environ.get("SAKKATH_LLM__MODEL")) or DEFAULT_MODEL
+    key_env = _clean_setting(os.environ.get("SAKKATH_LLM__API_KEY_ENV")) or "HACKCLUB_API_KEY"
+    api_key = _clean_setting(os.environ.get(key_env))
+    return base_url.rstrip("/"), model, key_env, api_key
 
 
 def _now() -> float:
@@ -485,6 +503,13 @@ def _model_candidates(primary: str) -> list[str]:
     return candidates
 
 
+def _llm_failure(exc: BaseException) -> str:
+    name = type(exc).__name__
+    if "protocol" in name.lower():
+        return "invalid LLM request (check API key formatting)"
+    return name
+
+
 async def _complete_chat(session_id: str, text: str) -> str:
     base_url, model, key_env, api_key = _llm_settings()
     await asyncio.to_thread(_store_message, session_id, "user", text)
@@ -519,8 +544,8 @@ async def _complete_chat(session_id: str, text: str) -> str:
                         headers={"Authorization": f"Bearer {api_key}"},
                         json=payload,
                     )
-                except (httpx.HTTPError, asyncio.TimeoutError) as exc:
-                    last_error = type(exc).__name__
+                except Exception as exc:
+                    last_error = _llm_failure(exc)
                     continue
                 if resp.status_code >= 400:
                     last_error = f"HTTP {resp.status_code}"
@@ -539,7 +564,7 @@ async def _complete_chat(session_id: str, text: str) -> str:
                     break
                 last_error = "empty response"
     except Exception as exc:
-        last_error = type(exc).__name__
+        last_error = _llm_failure(exc)
 
     if not reply:
         reply = (
@@ -644,14 +669,26 @@ class Session:
             })
             await self.event("assistant.state", {"state": "IDLE"})
         except asyncio.CancelledError:
-            await self.event("chat.response", {
-                "text": "Stopped.", "correlation_id": correlation_id, "stopped": True,
-            })
-            await self.event("assistant.state", {"state": "IDLE"})
-            raise
+            if not self.closed:
+                with suppress(Exception):
+                    await self.event("chat.response", {
+                        "text": "Stopped.", "correlation_id": correlation_id, "stopped": True,
+                    })
+                with suppress(Exception):
+                    await self.event("assistant.state", {"state": "IDLE"})
         except Exception as exc:
-            await self.event("system.error", {"message": str(exc)})
-            await self.event("assistant.state", {"state": "ERROR"})
+            if not self.closed:
+                msg = _llm_failure(exc)
+                with suppress(Exception):
+                    await self.event("assistant.transcript", {
+                        "role": "assistant", "text": f"Error: {msg}", "source": "chat",
+                    })
+                with suppress(Exception):
+                    await self.event("chat.response", {
+                        "text": f"Error: {msg}", "correlation_id": correlation_id, "stopped": False,
+                    })
+                with suppress(Exception):
+                    await self.event("assistant.state", {"state": "IDLE"})
 
     async def ticker(self) -> None:
         while not self.closed:
@@ -921,7 +958,10 @@ async def websocket_endpoint(ws: WebSocket) -> None:
     ticker = asyncio.create_task(session.ticker())
     try:
         while True:
-            raw = await ws.receive_text()
+            try:
+                raw = await ws.receive_text()
+            except RuntimeError:
+                break
             try:
                 message = _decode(raw)
             except DemoError as exc:
@@ -955,17 +995,20 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             try:
                 result = await _handle_command(session, message)
             except DemoError as exc:
-                await session.send("error", "error", {
-                    "code": exc.code, "message": exc.message,
-                }, message["id"])
+                if not session.closed:
+                    await session.send("error", "error", {
+                        "code": exc.code, "message": exc.message,
+                    }, message["id"])
                 continue
             except Exception as exc:
-                await session.send("error", "error", {
-                    "code": "internal_error", "message": str(exc),
-                }, message["id"])
+                if not session.closed:
+                    await session.send("error", "error", {
+                        "code": "internal_error", "message": str(exc),
+                    }, message["id"])
                 continue
 
-            await session.send("result", message["topic"], result, message["id"])
+            if not session.closed:
+                await session.send("result", message["topic"], result, message["id"])
     except WebSocketDisconnect:
         pass
     except Exception:
@@ -978,6 +1021,10 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             session.current.cancel()
         worker.cancel()
         ticker.cancel()
+        with suppress(BaseException):
+            await worker
+        with suppress(BaseException):
+            await ticker
         with suppress(Exception):
             await ws.close()
 
