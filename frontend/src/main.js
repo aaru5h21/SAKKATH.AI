@@ -4,7 +4,6 @@
  * Wiring only: WS events → status/scene/HUD; UI actions → WS commands.
  * Layout: logo + state readout with Stop + answer zone + ask bar + picker.
  */
-import { inject } from '@vercel/analytics';
 import { SceneManager } from './scene/SceneManager.js';
 import { AppState } from './core/state.js';
 import { WSClient } from './core/ws.js';
@@ -767,8 +766,5 @@ window.addEventListener('beforeunload', () => {
   ws.close();
   scene.dispose();
 });
-
-// Initialize Vercel Web Analytics
-inject();
 
 boot();
